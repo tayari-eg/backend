@@ -1052,12 +1052,12 @@ return [
     ],
 
     'api.v1.public.order-reasons.index' => [
-        'what' => 'Lists the active reasons of one type, in display order, for the cancel dialog.',
+        'what' => 'Lists the active reasons of one type, in display order: the cancel reasons for the cancel dialog, or the not-delivered reasons for the not-delivered dialog.',
         'who' => 'Anyone, no login.',
         'request' => "- Query `type` (required): `cancel` (the cancel dialog) or `not_delivered` (the tayar's and staff's not-delivered dialog).\n- Query `per_page` (optional, 1 to :max_per_page, default :per_page) and `page` (optional, starts at 1).\n- `Accept-Language` decides the language of the names.",
         'success' => '**200** with `data`: a list of `{ id, name }` in display order, plus `meta` and `links` for pages.',
         'errors' => "- **422:** `type` is missing or unknown, or `per_page` is out of range.\n{$upgrade}\n{$serverError}",
-        'notes' => '- Send the chosen `id` as `cancel_reason_id` in **Cancel order**. Load the list when the cancel dialog opens.',
+        'notes' => "- `type` = `cancel`: load the list when the cancel dialog opens, and send the chosen `id` as `cancel_reason_id` in **Cancel order**.\n- `type` = `not_delivered`: load the list when the not-delivered dialog opens, and send the chosen `id` as `not_delivered_reason_id` in **Mark not delivered** (tayar) or **Close as not delivered** (staff).\n- The two lists are separate: an id from one type is refused by the other dialog's request.",
     ],
 
     'api.v1.client.orders.estimate' => [

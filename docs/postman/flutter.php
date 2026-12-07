@@ -487,6 +487,7 @@ return [
                 [
                     'route' => 'api.v1.public.order-reasons.index',
                     'name' => 'Get cancel reasons',
+                    'query' => ['type' => 'cancel'],
                     'screen' => '**Cancel order** dialog, on open (`type` = `cancel`).',
                 ],
                 [
@@ -594,6 +595,7 @@ return [
                 [
                     'route' => 'api.v1.public.order-reasons.index',
                     'name' => 'Get not-delivered reasons',
+                    'query' => ['type' => 'not_delivered'],
                     'screen' => '**Not delivered** dialog, on open (`type` = `not_delivered`).',
                 ],
                 [

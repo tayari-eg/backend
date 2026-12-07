@@ -29,6 +29,14 @@
 return [
 
     [
+        'version' => '1.12.1',
+        'date' => '2026-12-08',
+        'changes' => [
+            'Docs: GET /api/v1/order-reasons — the Postman requests "Get not-delivered reasons" (Flutter folder 17 and Admin folder 15) called ?type=cancel and so returned cancel reasons; they now call ?type=not_delivered. The "Get cancel reasons" requests are unchanged (?type=cancel), and the endpoint description now covers both dialogs. The API itself has not changed. Apps: Flutter tayar mode, Admin panel.',
+        ],
+    ],
+
+    [
         'version' => '1.12.0',
         'date' => '2026-12-08',
         'changes' => [

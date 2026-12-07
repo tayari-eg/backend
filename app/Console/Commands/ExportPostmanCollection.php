@@ -479,10 +479,17 @@ class ExportPostmanCollection extends Command
             return null;
         }
 
+        $queryValues = $entry['query'] ?? [];
+        $queryNames = array_column(array_filter(array_map($this->resolve(...), $operation['parameters'] ?? []), fn (array $parameter): bool => $parameter['in'] === 'query'), 'name');
+
+        foreach (array_diff(array_keys($queryValues), $queryNames) as $unknown) {
+            $this->problems[] = "[{$label}] sets the query parameter [{$unknown}], which route [{$entry['route']}] does not have.";
+        }
+
         $request = [
             'method' => $method,
             'header' => [],
-            'url' => $this->url($isV1 ? '{{baseUrl}}' : '{{appUrl}}', $path, $operation['parameters'] ?? []),
+            'url' => $this->url($isV1 ? '{{baseUrl}}' : '{{appUrl}}', $path, $operation['parameters'] ?? [], $queryValues),
             'description' => $this->documentation($entry, $label),
         ];
 
@@ -589,10 +596,14 @@ class ExportPostmanCollection extends Command
     }
 
     /**
+     * A request's own query values (the "query" of its docs entry) replace the schema's examples and are always sent:
+     * a schema example is the same for every request of an endpoint, e.g. the first value of an enum.
+     *
      * @param  list<array<string, mixed>>  $parameters
+     * @param  array<string, string>  $queryValues
      * @return array<string, mixed>
      */
-    private function url(string $host, string $path, array $parameters): array
+    private function url(string $host, string $path, array $parameters, array $queryValues = []): array
     {
         $segments = array_map(
             fn (string $segment): string => str_starts_with($segment, '{') ? ':'.trim($segment, '{}') : $segment,
@@ -613,11 +624,13 @@ class ExportPostmanCollection extends Command
             $value = $this->stringValue($this->example($parameter['schema'] ?? [], $parameter['name']));
 
             if ($parameter['in'] === 'query') {
+                $isSet = array_key_exists($parameter['name'], $queryValues);
+
                 $query[] = array_filter([
                     'key' => $parameter['name'],
-                    'value' => $value,
+                    'value' => $isSet ? (string) $queryValues[$parameter['name']] : $value,
                     'description' => $parameter['description'] ?? null,
-                    'disabled' => ! ($parameter['required'] ?? false),
+                    'disabled' => ! $isSet && ! ($parameter['required'] ?? false),
                 ], fn (mixed $field): bool => $field !== null);
             }
 
