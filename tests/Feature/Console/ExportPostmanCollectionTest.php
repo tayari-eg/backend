@@ -403,6 +403,32 @@ class ExportPostmanCollectionTest extends TestCase
         $this->assertTrue($fields['tax_card']['disabled']);
     }
 
+    public function test_a_request_sends_its_own_query_value_instead_of_the_schemas_first_value(): void
+    {
+        $types = collect($this->flatten($this->exportedCollection()['item'])['requests'])
+            ->filter(fn (array $request): bool => $this->requestKey($request) === 'GET {{baseUrl}}/order-reasons')
+            ->map(fn (array $request): array => [
+                $request['name'],
+                Str::after($request['request']['url']['raw'], '?'),
+                collect($request['request']['url']['query'])->firstWhere('key', 'type')['value'],
+            ])
+            ->values();
+
+        $this->assertCount(5, $types);
+        $this->assertSame(3, $types->where(0, 'Get cancel reasons')->where(1, 'type=cancel')->where(2, 'cancel')->count());
+        $this->assertSame(2, $types->where(0, 'Get not-delivered reasons')->where(1, 'type=not_delivered')->where(2, 'not_delivered')->count());
+    }
+
+    public function test_the_command_fails_when_a_request_sets_a_query_parameter_its_route_does_not_have(): void
+    {
+        $website = $this->docs('website');
+        $website['folders'][0]['requests'][0]['query'] = ['no_such_parameter' => 'x'];
+
+        $this->export($this->docsWith('website', $website))
+            ->expectsOutputToContain('sets the query parameter [no_such_parameter]')
+            ->assertFailed();
+    }
+
     public function test_no_request_name_is_a_raw_path(): void
     {
         foreach ($this->flatten($this->exportedCollection()['item'])['requests'] as $request) {

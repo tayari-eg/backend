@@ -629,11 +629,13 @@ return [
                 [
                     'route' => 'api.v1.public.order-reasons.index',
                     'name' => 'Get cancel reasons',
+                    'query' => ['type' => 'cancel'],
                     'screen' => '**Cancel** dialog on the order details page, on open (`type` = `cancel`).',
                 ],
                 [
                     'route' => 'api.v1.public.order-reasons.index',
                     'name' => 'Get not-delivered reasons',
+                    'query' => ['type' => 'not_delivered'],
                     'screen' => '**Close as not delivered** dialog on the order details page, on open (`type` = `not_delivered`).',
                 ],
                 [
