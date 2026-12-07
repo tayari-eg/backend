@@ -115,6 +115,7 @@ class OrderResource extends JsonResource
                 'attempts' => $this->code_attempts,
                 'locked' => $this->codeAttemptsLeft() === 0,
             ],
+            'whatsapp_sent_at' => $this->whatsapp_sent_at?->toIso8601ZuluString(),
             'status_history' => $this->whenLoaded('statusHistories', fn (): array => $this->statusHistories
                 ->map(fn (OrderStatusHistory $history): array => [
                     'from_status' => $history->from_status,

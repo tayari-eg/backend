@@ -95,6 +95,30 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | WhatsApp
+    |--------------------------------------------------------------------------
+    |
+    | Supported drivers: "log" and "meta" (Meta's WhatsApp Cloud API, with the
+    | credentials in config/services.php). At pickup the receiver gets the
+    | tracking_template: its body takes the order code and the business
+    | name, and its URL button ends with the tracking token, so the button's
+    | address in Meta must be the tracking url up to the token.
+    | template_languages maps the receiver's language to the language code
+    | the template was approved with in Meta.
+    |
+    */
+
+    'whatsapp' => [
+        'driver' => env('WHATSAPP_DRIVER', 'log'),
+        'tracking_template' => (string) env('WHATSAPP_TRACKING_TEMPLATE', 'order_on_the_way'),
+        'template_languages' => [
+            'ar' => (string) env('WHATSAPP_TEMPLATE_LANGUAGE_AR', 'ar'),
+            'en' => (string) env('WHATSAPP_TEMPLATE_LANGUAGE_EN', 'en'),
+        ],
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Media
     |--------------------------------------------------------------------------
     |
@@ -198,7 +222,11 @@ return [
     | ones are sent (the receiver can ask resend_codes_per_hour times an hour
     | per order). The public tracking endpoint allows requests_per_minute
     | requests per IP; a tayar may send code_requests_per_minute delivery or
-    | refusal codes a minute.
+    | refusal codes a minute. A receiver can also find the tracking link with
+    | the order code and the last four digits of their phone, while the order
+    | is active and for lookup_days_after_end days after it ends:
+    | lookup_requests_per_minute tries per IP and
+    | lookup_requests_per_code_per_day per order code.
     |
     */
 
@@ -208,7 +236,10 @@ return [
         'code_max_attempts' => (int) env('TRACKING_CODE_MAX_ATTEMPTS', 5),
         'codes_valid_hours' => (int) env('TRACKING_CODES_VALID_HOURS', 24),
         'resend_codes_per_hour' => (int) env('TRACKING_RESEND_CODES_PER_HOUR', 3),
-        'requests_per_minute' => (int) env('TRACKING_REQUESTS_PER_MINUTE', 30),
+        'requests_per_minute' => (int) env('TRACKING_REQUESTS_PER_MINUTE', 120),
+        'lookup_days_after_end' => (int) env('TRACKING_LOOKUP_DAYS_AFTER_END', 1),
+        'lookup_requests_per_minute' => (int) env('TRACKING_LOOKUP_REQUESTS_PER_MINUTE', 10),
+        'lookup_requests_per_code_per_day' => (int) env('TRACKING_LOOKUP_REQUESTS_PER_CODE_PER_DAY', 10),
         'code_requests_per_minute' => (int) env('TRACKING_CODE_REQUESTS_PER_MINUTE', 10),
     ],
 

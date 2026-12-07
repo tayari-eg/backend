@@ -229,6 +229,7 @@ class OrderManagementTest extends TestCase
             ->assertJsonPath('data.status_history.0.lng', '31.2361000')
             ->assertJsonPath('data.receiver_codes.attempts', 0)
             ->assertJsonPath('data.receiver_codes.locked', false)
+            ->assertJsonPath('data.whatsapp_sent_at', null)
             ->assertJsonPath('data.tracking_token', $order->tracking_token);
 
         $this->assertStringNotContainsString('code_hash', $response->getContent());

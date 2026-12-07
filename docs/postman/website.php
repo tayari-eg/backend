@@ -214,7 +214,7 @@ return [
                 8. When a tayar accepts (`status` = `pending`), show the `tayar` card: name, phone and the vehicle (`type`, `model`, `color`, `plate_number`). **Cancel order** stays until pickup: free until `free_cancel_until` (:free_cancel_seconds seconds), then the **Cancel** dialog shows the fee from `cancel_fee_now`, owed to the tayar.
                 9. `cancelled_by_type` = `system`: no tayar accepted in time. Show "No tayar found" with a **Send again** button that opens New order with the same details and a new `idempotency_key`.
                 10. From acceptance to delivery, **Order details** shows the tayar on a map from `tayar.location` (with how old `updated_at` is) and the steps: picked up (with the pickup photos), on the way, delivered or not delivered (with the reason). Reload every 10 to 15 seconds while the page is open. There is no ETA.
-                11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS (only once a real SMS provider is configured); a **Copy tracking link** button can build it from `tracking_token` (folder 8). Delivery does not check payment yet.
+                11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS, and a WhatsApp message with the order code and a **Track** button (only once a real SMS provider and the WhatsApp account are configured); a **Copy tracking link** button can build it from `tracking_token` (folder 8). Delivery does not check payment yet.
                 12. **Rate your tayar:** a delivered order shows 1 to 5 stars and an optional comment while `can_rate` is true (:rating_window_hours hours after delivery, until `rating_ends_at`) → **Rate the tayar**. Fill it from `my_rating` so the user can change it; after `rating_ends_at` show it read-only. The tayar sees the rating only after that, without the order or the business name.
                 MD,
             'requests' => [
@@ -262,14 +262,21 @@ return [
         [
             'name' => '8. Tracking page',
             'description' => <<<'MD'
-                The receiver's public tracking page at `/track/{token}` (the link in the receiver's SMS; set the same URL in `TRACKING_URL` on the server). No login.
+                The receiver's public tracking page at `/track/{token}` (the link in the receiver's SMS and behind the **Track** button of the WhatsApp message; set the same URL in `TRACKING_URL` on the server). No login.
 
+                0. **Track an order** form (for a receiver who has the order number but not the link): the order code and the last 4 digits of the receiver's phone → **Look up tracking**, then open `/track/{token}` with the returned `tracking_token`. On 404 show "We couldn't find an order with this number and phone" (never which one was wrong); on 429 ask the user to try again later.
                 1. On open → **Get tracking**: the status, the business name, the tayar's first name and vehicle, and a map with the tayar's last position while the goods are on the way. Reload every 15 seconds while `is_finished` is false, and show how old `location.updated_at` is.
                 2. The codes are never shown on the page: the receiver has them in the SMS. While `can_resend_codes` is true, a **Send me new codes** button → **Resend codes** (at most :resend_codes_per_hour an hour for an order); the old codes stop working.
                 3. After the order ends, the page shows the final status without a position.
                 4. 404 means a wrong or broken link.
                 MD,
             'requests' => [
+                [
+                    'route' => 'api.v1.public.tracking.lookup',
+                    'name' => 'Look up tracking',
+                    'screen' => '**Track an order** form, when the user submits the order code and the last 4 digits of the phone.',
+                    'next' => 'Open `/track/{token}` with `data.tracking_token`.',
+                ],
                 [
                     'route' => 'api.v1.public.tracking.show',
                     'name' => 'Get tracking',

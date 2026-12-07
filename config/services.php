@@ -18,6 +18,12 @@ return [
         'credentials' => env('FIREBASE_CREDENTIALS') ?: null,
     ],
 
+    'whatsapp' => [
+        'phone_number_id' => env('WHATSAPP_PHONE_NUMBER_ID') ?: null,
+        'access_token' => env('WHATSAPP_ACCESS_TOKEN') ?: null,
+        'graph_version' => env('WHATSAPP_GRAPH_VERSION', 'v24.0'),
+    ],
+
     'postmark' => [
         'key' => env('POSTMARK_API_KEY'),
     ],

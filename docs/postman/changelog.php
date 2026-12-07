@@ -29,6 +29,23 @@
 return [
 
     [
+        'version' => '1.12.0',
+        'date' => '2026-12-08',
+        'changes' => [
+            'Added: POST /api/v1/track/lookup — finds an order\'s tracking_token from the order code (any case, with or without TY-) and the last 4 digits of the receiver\'s phone, for a "Track an order" form (no login); the same 404 for a wrong code, wrong digits and an order that ended more than 1 day ago; 429 after 10 tries a minute per IP or 10 tries a day per order code. Apps: Website.',
+            'Changed: GET /api/v1/track/{trackingToken} — the limit is now 120 requests a minute per IP (was 30), so receivers sharing one mobile IP address are not blocked; the receiver now also gets the link on WhatsApp. Apps: Website.',
+            'Changed: POST /api/v1/track/{trackingToken}/resend-codes — the per-IP limit it shares with the tracking page is now 120 requests a minute (was 30); still 3 resends an hour per order. Apps: Website.',
+            'Changed: POST /api/v1/tayar/orders/{order}/pickup — at pickup the receiver now also gets a WhatsApp message with the order code, the business name and a Track button to the tracking page (once per order, never the codes; sent only once the WhatsApp account is configured). The codes still come by SMS. Apps: Flutter tayar mode.',
+            'Changed: GET /api/v1/admin/orders — each order has the new field whatsapp_sent_at (when the receiver\'s WhatsApp tracking message was sent, or null). Apps: Admin panel.',
+            'Changed: GET /api/v1/admin/orders/{order} — the order has the new field whatsapp_sent_at. Apps: Admin panel.',
+            'Changed: POST /api/v1/admin/orders/{order}/cancel — the returned order has the new field whatsapp_sent_at. Apps: Admin panel.',
+            'Changed: POST /api/v1/admin/orders/{order}/not-delivered — the returned order has the new field whatsapp_sent_at. Apps: Admin panel.',
+            'Docs: Website folder 8. Tracking page — the new "Track an order" form (order code plus the last 4 phone digits) and the Look up tracking request. Apps: Website.',
+            'Docs: the order and delivery flows now say the receiver gets a WhatsApp tracking message as well as the SMS. Apps: Website, Admin panel, Flutter client mode, Flutter tayar mode.',
+        ],
+    ],
+
+    [
         'version' => '1.11.0',
         'date' => '2026-11-24',
         'changes' => [

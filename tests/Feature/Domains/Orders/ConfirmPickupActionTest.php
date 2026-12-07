@@ -7,6 +7,7 @@ use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Jobs\SendReceiverCodes;
+use App\Jobs\SendReceiverTrackingWhatsApp;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -61,6 +62,7 @@ class ConfirmPickupActionTest extends TestCase
         $this->assertCount(2, $photos);
         $this->assertSame(['local'], $photos->pluck('disk')->unique()->values()->all());
         Queue::assertPushed(SendReceiverCodes::class, fn (SendReceiverCodes $job): bool => $job->orderId === $order->id);
+        Queue::assertPushed(SendReceiverTrackingWhatsApp::class, fn (SendReceiverTrackingWhatsApp $job): bool => $job->orderId === $order->id);
         // The codes are only made when the job runs, so the queued job can't carry them.
         $this->assertNull($order->refresh()->delivery_code_hash);
     }

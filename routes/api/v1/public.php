@@ -24,6 +24,9 @@ Route::get('modes', [ModeController::class, 'index'])->name('modes.index');
 Route::get('areas', [AreaController::class, 'index'])->name('areas.index');
 Route::get('order-reasons', [OrderReasonController::class, 'index'])->name('order-reasons.index');
 
+Route::post('track/lookup', [TrackingController::class, 'lookup'])
+    ->middleware('throttle:tracking-lookup')
+    ->name('tracking.lookup');
 Route::get('track/{trackingToken}', [TrackingController::class, 'show'])
     ->middleware('throttle:tracking')
     ->where('trackingToken', '[A-Za-z0-9]{40}')

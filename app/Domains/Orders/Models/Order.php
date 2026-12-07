@@ -2,6 +2,7 @@
 
 namespace App\Domains\Orders\Models;
 
+use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Catalog\Models\Mode;
 use App\Domains\Orders\Enums\OrderCanceller;
@@ -71,6 +72,8 @@ class Order extends Model implements HasMedia
 
     private const int CODE_LENGTH = 6;
 
+    public const string CODE_REGEX = '/^'.self::CODE_PREFIX.'['.self::CODE_ALPHABET.']{'.self::CODE_LENGTH.'}$/';
+
     /**
      * @var array<string, mixed>
      */
@@ -116,6 +119,7 @@ class Order extends Model implements HasMedia
             'code_attempts' => 'integer',
             'codes_sent_at' => 'datetime',
             'codes_expire_at' => 'datetime',
+            'whatsapp_sent_at' => 'datetime',
             'picked_up_at' => 'datetime',
             'receiver_confirmed_at' => 'datetime',
             'delivered_at' => 'datetime',
@@ -213,6 +217,26 @@ class Order extends Model implements HasMedia
         }
 
         return self::CODE_PREFIX.$code;
+    }
+
+    /**
+     * A code as people type it (any case, spaces, with or without the prefix or its dash) in its stored form, or null
+     * when it can't be an order code.
+     */
+    public static function normalizeCode(mixed $input): ?string
+    {
+        if (! is_string($input)) {
+            return null;
+        }
+
+        $typed = strtoupper(preg_replace('/\s+/u', '', PhoneNumber::westernDigits($input)) ?? '');
+        $prefix = rtrim(self::CODE_PREFIX, '-');
+
+        if (preg_match('/^(?:'.$prefix.'-?)?(['.self::CODE_ALPHABET.']{'.self::CODE_LENGTH.'})$/', $typed, $matches) !== 1) {
+            return null;
+        }
+
+        return self::CODE_PREFIX.$matches[1];
     }
 
     /**
