@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Contracts\PushSender;
 use App\Contracts\SmsSender;
+use App\Contracts\WhatsAppSender;
 use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Accounts\Models\BusinessProfile;
@@ -21,6 +22,8 @@ use App\Models\User;
 use App\Services\Push\FcmPushSender;
 use App\Services\Push\LogPushSender;
 use App\Services\Sms\LogSmsSender;
+use App\Services\WhatsApp\LogWhatsAppSender;
+use App\Services\WhatsApp\MetaCloudWhatsAppSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Database\Eloquent\Model;
@@ -50,6 +53,12 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(SmsSender::class, fn (): SmsSender => match (config('tayari.sms.driver')) {
             'log' => new LogSmsSender,
             default => throw new InvalidArgumentException('Unsupported SMS driver ['.config('tayari.sms.driver').'].'),
+        });
+
+        $this->app->bind(WhatsAppSender::class, fn (): WhatsAppSender => match (config('tayari.whatsapp.driver')) {
+            'log' => new LogWhatsAppSender,
+            'meta' => $this->makeMetaCloudWhatsAppSender(),
+            default => throw new InvalidArgumentException('Unsupported WhatsApp driver ['.config('tayari.whatsapp.driver').'].'),
         });
 
         $this->app->bind(PushSender::class, fn (): PushSender => $this->makePushSender());
@@ -109,6 +118,18 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('tracking-resend-codes', fn (Request $request): Limit => Limit::perHour(config('tayari.tracking.resend_codes_per_hour'))
             ->by('tracking-resend-codes:'.$request->route('trackingToken')));
 
+        // Per order code as well, so the four digits can't be tried one by one from many addresses.
+        RateLimiter::for('tracking-lookup', function (Request $request): array {
+            $limits = [Limit::perMinute(config('tayari.tracking.lookup_requests_per_minute'))->by('tracking-lookup:ip:'.$request->ip())];
+            $code = Order::normalizeCode($request->input('code'));
+
+            if ($code !== null) {
+                $limits[] = Limit::perDay(config('tayari.tracking.lookup_requests_per_code_per_day'))->by('tracking-lookup:code:'.$code);
+            }
+
+            return $limits;
+        });
+
         RateLimiter::for('login', function (Request $request): array {
             $phone = $this->phoneLimiterKey($request);
 
@@ -117,6 +138,18 @@ class AppServiceProvider extends ServiceProvider
                 Limit::perHour(config('tayari.auth.login_attempts_per_phone_per_hour'))->by("login:phone:{$phone}"),
             ];
         });
+    }
+
+    private function makeMetaCloudWhatsAppSender(): MetaCloudWhatsAppSender
+    {
+        $phoneNumberId = config('services.whatsapp.phone_number_id');
+        $accessToken = config('services.whatsapp.access_token');
+
+        if (blank($phoneNumberId) || blank($accessToken)) {
+            throw new InvalidArgumentException('The meta WhatsApp driver needs WHATSAPP_PHONE_NUMBER_ID and WHATSAPP_ACCESS_TOKEN.');
+        }
+
+        return new MetaCloudWhatsAppSender((string) $phoneNumberId, (string) $accessToken, config()->string('services.whatsapp.graph_version'));
     }
 
     /**

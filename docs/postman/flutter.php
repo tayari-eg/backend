@@ -459,7 +459,7 @@ return [
                 8. When a tayar accepts (`status` = `pending`), show the `tayar` card: name, a call button for `phone`, and the vehicle (`type`, `model`, `color`, `plate_number`). **Cancel order** stays until pickup: free until `free_cancel_until` (:free_cancel_seconds seconds), then the **Cancel** dialog shows the fee from `cancel_fee_now`, owed to the tayar.
                 9. `cancelled_by_type` = `system`: no tayar accepted in time. Show "No tayar found" with a **Send again** button that opens New order with the same details and a new `idempotency_key`.
                 10. From acceptance to delivery, **Order details** shows the tayar on a map from `tayar.location` (with how old `updated_at` is) and the steps: picked up (with the pickup photos), on the way, delivered or not delivered (with the reason). Poll **Get order** every 10 to 15 seconds while the screen is open, and on `order_picked_up`, `order_on_the_way`, `order_delivered` and `order_not_delivered` pushes. There is no ETA.
-                11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS (only once a real SMS provider is configured); a **Share tracking link** button can build it from `tracking_token`. Delivery does not check payment yet.
+                11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS, and a WhatsApp message with the order code and a **Track** button (only once a real SMS provider and the WhatsApp account are configured); a **Share tracking link** button can build it from `tracking_token`. Delivery does not check payment yet.
                 12. **Rate your tayar:** a delivered order shows a card with 1 to 5 stars and an optional comment while `can_rate` is true (:rating_window_hours hours after delivery, until `rating_ends_at`) → **Rate the tayar**. Fill it from `my_rating` to let the user change it; after `rating_ends_at` show it read-only. The tayar sees the rating only after that, without the order or the business name. Open the card from the `order_delivered` push.
                 MD,
             'requests' => [
@@ -565,12 +565,12 @@ return [
             'description' => <<<'MD'
                 The steps after accepting an order (folder 16 shows it). Every step sends the current GPS `lat`/`lng`.
 
-                1. **At the pickup:** photograph the items → **Confirm pickup** with 1 to 4 photos (multipart). The receiver then gets the delivery and refusal codes and the tracking link by SMS; `receiver_codes.sent_at` shows when. From now on nobody can cancel.
+                1. **At the pickup:** photograph the items → **Confirm pickup** with 1 to 4 photos (multipart). The receiver then gets the delivery and refusal codes and the tracking link by SMS, and a WhatsApp message with the order code and a **Track** button (never the codes); `receiver_codes.sent_at` shows when the SMS went out. From now on nobody can cancel.
                 2. **Call the receiver.** When they confirm they are there today → **Receiver confirmed**: the order is on the way. Receiver unreachable or not there today: don't confirm; contact support, who closes the order as not delivered (you get an `order_not_delivered` push).
                 3. **At the drop-off:** the receiver reads out the delivery code → **Deliver** with `code`. If they refuse the order, they read out the refusal code → **Get not-delivered reasons**, then **Mark not delivered** with `code`, the reason and an optional note. Not delivered is final for now; contact support about returning the goods.
                 4. **Wrong codes:** both steps share :code_max_attempts tries; `receiver_codes.attempts_left` counts down. When `receiver_codes.problem` is `codes_locked` or `codes_expired`, ask the receiver to request new codes from their tracking link, or contact support.
                 5. While holding an order the tayar can't go offline or switch to client mode, and the server never sets them offline: keep the location service running, because the sender and the receiver see the last position.
-                6. Delivery does not check payment yet: the payment phase comes later. The receiver gets codes only once a real SMS provider is configured on the server.
+                6. Delivery does not check payment yet: the payment phase comes later. The receiver gets codes only once a real SMS provider is configured on the server, and the WhatsApp message only once the WhatsApp account is.
                 MD,
             'requests' => [
                 [

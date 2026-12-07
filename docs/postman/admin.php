@@ -607,7 +607,7 @@ return [
                 4. **Cancel** button (only while `can_cancel` is true: before pickup, also after a tayar accepted) → a dialog with **Get cancel reasons** and a note → **Cancel order**. Cancelling an accepted order notifies the tayar and never records a fee; a sender who cancelled after the free period shows `cancel_fee` and `cancel_fee_owed_to` (charged to the business's wallet and added to the tayar's).
                 5. **Close as not delivered** button (picked up or on the way; `orders.manage`): when the receiver can't be reached → a dialog with **Get not-delivered reasons** and a required note → **Close as not delivered**. The only status staff can force; the sender and the tayar are both notified.
                 6. **Resend receiver codes** button (picked up or on the way; `orders.manage`), for a receiver who lost the SMS or hit the lock-out (`receiver_codes.locked`). Staff never see the codes.
-                7. The status history shows where the tayar was for each step (`lat`, `lng`), and the pickup photos. Delivery does not check payment yet; receivers get codes only once a real SMS provider is configured.
+                7. The status history shows where the tayar was for each step (`lat`, `lng`), and the pickup photos. `whatsapp_sent_at` shows when the receiver's WhatsApp tracking message (the order code and a **Track** button, never the codes) went out. Delivery does not check payment yet; receivers get codes only once a real SMS provider is configured, and the WhatsApp message only once the WhatsApp account is.
                 8. A delivered order shows both sides' `ratings` (moderate them under **Ratings**).
                 MD,
             'requests' => [

@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Contracts\SmsSender;
+use App\Contracts\WhatsAppSender;
 use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Catalog\Enums\ModeCode;
@@ -27,6 +28,7 @@ use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
 {
@@ -56,6 +58,33 @@ abstract class TestCase extends BaseTestCase
         $this->app->instance(SmsSender::class, $smsSender);
 
         return $smsSender;
+    }
+
+    /**
+     * Swaps the WhatsApp driver for one that keeps the messages, or throws on every send.
+     */
+    protected function fakeWhatsAppSender(bool $failing = false): WhatsAppSender
+    {
+        $whatsAppSender = new class($failing) implements WhatsAppSender
+        {
+            /** @var list<array{to: string, template: string, language: string, body: list<string>, url_button: string|null}> */
+            public array $messages = [];
+
+            public function __construct(private bool $failing) {}
+
+            public function sendTemplate(PhoneNumber $to, string $template, string $language, array $bodyParameters, #[\SensitiveParameter] ?string $urlButtonParameter = null): void
+            {
+                if ($this->failing) {
+                    throw new RuntimeException('WhatsApp is down.');
+                }
+
+                $this->messages[] = ['to' => $to->value, 'template' => $template, 'language' => $language, 'body' => $bodyParameters, 'url_button' => $urlButtonParameter];
+            }
+        };
+
+        $this->app->instance(WhatsAppSender::class, $whatsAppSender);
+
+        return $whatsAppSender;
     }
 
     protected function createStaffUser(StaffRole $role = StaffRole::Admin): User
