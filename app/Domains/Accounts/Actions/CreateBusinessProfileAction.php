@@ -6,6 +6,7 @@ use App\Domains\Accounts\Events\BusinessProfileSubmitted;
 use App\Domains\Accounts\Models\BusinessProfile;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -19,6 +20,7 @@ class CreateBusinessProfileAction
      * @param  list<array{type: string, url: string}>  $links
      *
      * @throws AuthorizationException when a parallel request already created the profile (a double submit)
+     * @throws ModelNotFoundException when the profile was deleted during the upload; the files are removed
      * @throws Throwable when a document cannot be stored; the profile and the documents already stored are removed
      */
     public function handle(User $user, array $attributes, array $documents, array $links): BusinessProfile
@@ -36,12 +38,18 @@ class CreateBusinessProfileAction
         }
 
         // Files are never written inside a DB transaction: a rollback can't remove them.
+        $media = [];
+
         try {
             foreach ($documents as $collection => $file) {
-                $profile->addMedia($file)->toMediaCollection($collection);
+                $media[] = $profile->addDocument($file, $collection);
             }
+
+            // Waits for a delete running at the same moment.
+            DB::transaction(fn () => BusinessProfile::query()->lockForUpdate()->findOrFail($profile->id));
         } catch (Throwable $exception) {
-            // Deleting the profile also deletes the media already stored for it.
+            // One by one first: after a delete by staff the media rows are gone, but a late file may not be.
+            collect($media)->each->delete();
             $profile->delete();
 
             throw $exception;

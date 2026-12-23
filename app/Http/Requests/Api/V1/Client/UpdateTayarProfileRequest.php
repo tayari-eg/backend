@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1\Client;
 
+use App\Domains\Tayars\Models\TayarProfile;
 use App\Http\Requests\Concerns\ValidatesTayarApplication;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -22,7 +23,7 @@ class UpdateTayarProfileRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'national_id_number' => ['sometimes', ...$this->nationalIdNumberRules($this->user()->tayarProfile?->id)],
+            'national_id_number' => ['sometimes', ...$this->nationalIdNumberRules($this->tayarProfile()?->id)],
         ];
     }
 
@@ -32,5 +33,10 @@ class UpdateTayarProfileRequest extends FormRequest
     public function messages(): array
     {
         return $this->tayarApplicationMessages();
+    }
+
+    protected function tayarProfile(): ?TayarProfile
+    {
+        return $this->user()->tayarProfile;
     }
 }

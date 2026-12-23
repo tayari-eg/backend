@@ -2,6 +2,8 @@
 
 use App\Domains\Accounts\Enums\StaffPermission;
 use App\Http\Controllers\Api\V1\Admin\AreaController;
+use App\Http\Controllers\Api\V1\Admin\BusinessDocumentController;
+use App\Http\Controllers\Api\V1\Admin\BusinessProfileController;
 use App\Http\Controllers\Api\V1\Admin\BusinessProfileReviewController;
 use App\Http\Controllers\Api\V1\Admin\BusinessTypeController;
 use App\Http\Controllers\Api\V1\Admin\CategoryController;
@@ -9,15 +11,22 @@ use App\Http\Controllers\Api\V1\Admin\CategoryIconController;
 use App\Http\Controllers\Api\V1\Admin\ModeController;
 use App\Http\Controllers\Api\V1\Admin\NationalIdReviewController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
+use App\Http\Controllers\Api\V1\Admin\OrderEstimateController;
 use App\Http\Controllers\Api\V1\Admin\OrderOfferController;
+use App\Http\Controllers\Api\V1\Admin\OrderReasonController;
 use App\Http\Controllers\Api\V1\Admin\PricingRuleController;
 use App\Http\Controllers\Api\V1\Admin\RatingController;
 use App\Http\Controllers\Api\V1\Admin\StaffController;
 use App\Http\Controllers\Api\V1\Admin\TayarApplicationReviewController;
 use App\Http\Controllers\Api\V1\Admin\TayarController;
+use App\Http\Controllers\Api\V1\Admin\TayarDocumentController;
+use App\Http\Controllers\Api\V1\Admin\TayarProfileController;
 use App\Http\Controllers\Api\V1\Admin\TayarRankController;
 use App\Http\Controllers\Api\V1\Admin\TayarRankHistoryController;
+use App\Http\Controllers\Api\V1\Admin\TayarVehicleController;
 use App\Http\Controllers\Api\V1\Admin\UserController;
+use App\Http\Controllers\Api\V1\Admin\UserNationalIdController;
+use App\Http\Controllers\Api\V1\Admin\VehicleDocumentController;
 use App\Http\Controllers\Api\V1\Admin\VehicleTypeController;
 use App\Http\Controllers\Api\V1\Admin\WalletAdjustmentReasonController;
 use App\Http\Controllers\Api\V1\Admin\WalletController;
@@ -37,6 +46,13 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
     Route::post('business-profiles/{businessProfile}/reject', [BusinessProfileReviewController::class, 'reject'])
         ->middleware('permission:'.StaffPermission::BusinessProfilesReview->value)
         ->name('business-profiles.reject');
+
+    Route::middleware('permission:'.StaffPermission::BusinessProfilesManage->value)->group(function (): void {
+        Route::post('users/{customer}/business-profile', [BusinessProfileController::class, 'store'])->name('users.business-profile.store');
+        Route::patch('business-profiles/{businessProfile}', [BusinessProfileController::class, 'update'])->name('business-profiles.update');
+        Route::delete('business-profiles/{businessProfile}', [BusinessProfileController::class, 'destroy'])->name('business-profiles.destroy');
+        Route::post('business-profiles/{businessProfile}/documents/{collection}', BusinessDocumentController::class)->name('business-profiles.documents.store');
+    });
 
     Route::get('national-ids', [NationalIdReviewController::class, 'index'])
         ->middleware('permission:'.StaffPermission::NationalIdsView->value)
@@ -66,6 +82,13 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
         Route::get('users/{customer}', [UserController::class, 'show'])->name('users.show');
     });
 
+    Route::middleware('permission:'.StaffPermission::UsersManage->value)->group(function (): void {
+        Route::post('users', [UserController::class, 'store'])->name('users.store');
+        Route::patch('users/{customer}', [UserController::class, 'update'])->name('users.update');
+        Route::delete('users/{customer}', [UserController::class, 'destroy'])->name('users.destroy');
+        Route::post('users/{customer}/national-id', UserNationalIdController::class)->name('users.national-id.store');
+    });
+
     Route::middleware('permission:'.StaffPermission::UsersBlock->value)->group(function (): void {
         Route::post('users/{customer}/block', [UserController::class, 'block'])->name('users.block');
         Route::post('users/{customer}/unblock', [UserController::class, 'unblock'])->name('users.unblock');
@@ -81,6 +104,17 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
     Route::middleware('permission:'.StaffPermission::TayarsReview->value)->group(function (): void {
         Route::post('tayar-applications/{tayarProfile}/approve', [TayarApplicationReviewController::class, 'approve'])->name('tayar-applications.approve');
         Route::post('tayar-applications/{tayarProfile}/reject', [TayarApplicationReviewController::class, 'reject'])->name('tayar-applications.reject');
+    });
+
+    Route::middleware('permission:'.StaffPermission::TayarsManage->value)->group(function (): void {
+        Route::post('users/{customer}/tayar-profile', [TayarProfileController::class, 'store'])->name('users.tayar-profile.store');
+        Route::patch('tayar-applications/{tayarProfile}', [TayarProfileController::class, 'update'])->name('tayar-applications.update');
+        Route::delete('tayar-applications/{tayarProfile}', [TayarProfileController::class, 'destroy'])->name('tayar-applications.destroy');
+        Route::post('tayar-applications/{tayarProfile}/documents/{collection}', TayarDocumentController::class)->name('tayar-applications.documents.store');
+        Route::post('tayar-applications/{tayarProfile}/vehicle', [TayarVehicleController::class, 'store'])->name('tayar-applications.vehicle.store');
+        Route::patch('tayar-applications/{tayarProfile}/vehicle', [TayarVehicleController::class, 'update'])->name('tayar-applications.vehicle.update');
+        Route::delete('tayar-applications/{tayarProfile}/vehicle', [TayarVehicleController::class, 'destroy'])->name('tayar-applications.vehicle.destroy');
+        Route::post('tayar-applications/{tayarProfile}/vehicle/documents/{collection}', VehicleDocumentController::class)->name('tayar-applications.vehicle.documents.store');
     });
 
     Route::middleware('permission:'.StaffPermission::VehicleTypesView->value)->group(function (): void {
@@ -157,9 +191,26 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
     });
 
     Route::middleware('permission:'.StaffPermission::OrdersManage->value)->group(function (): void {
+        Route::post('orders/estimate', OrderEstimateController::class)->name('orders.estimate');
+        Route::post('orders', [OrderController::class, 'store'])->name('orders.store');
+        Route::patch('orders/{order}', [OrderController::class, 'update'])->name('orders.update');
+        Route::delete('orders/{order}', [OrderController::class, 'destroy'])->name('orders.destroy');
         Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
         Route::post('orders/{order}/not-delivered', [OrderController::class, 'notDelivered'])->name('orders.not-delivered');
         Route::post('orders/{order}/resend-codes', [OrderController::class, 'resendCodes'])->name('orders.resend-codes');
+    });
+
+    Route::middleware('permission:'.StaffPermission::OrderReasonsView->value)->group(function (): void {
+        Route::get('order-reasons', [OrderReasonController::class, 'index'])->name('order-reasons.index');
+        Route::get('order-reasons/{orderReason}', [OrderReasonController::class, 'show'])->name('order-reasons.show');
+    });
+
+    Route::middleware('permission:'.StaffPermission::OrderReasonsManage->value)->group(function (): void {
+        Route::post('order-reasons', [OrderReasonController::class, 'store'])->name('order-reasons.store');
+        Route::patch('order-reasons/{orderReason}', [OrderReasonController::class, 'update'])->name('order-reasons.update');
+        Route::post('order-reasons/{orderReason}/activate', [OrderReasonController::class, 'activate'])->name('order-reasons.activate');
+        Route::post('order-reasons/{orderReason}/deactivate', [OrderReasonController::class, 'deactivate'])->name('order-reasons.deactivate');
+        Route::delete('order-reasons/{orderReason}', [OrderReasonController::class, 'destroy'])->name('order-reasons.destroy');
     });
 
     Route::middleware('permission:'.StaffPermission::WalletsView->value)->group(function (): void {
@@ -200,13 +251,18 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
         Route::get('tayars/{tayar}/rank-history', TayarRankHistoryController::class)->name('tayars.rank-history');
     });
 
-    Route::patch('tayar-ranks/{tayarRank}', [TayarRankController::class, 'update'])
-        ->middleware('permission:'.StaffPermission::RanksManage->value)
-        ->name('tayar-ranks.update');
+    Route::middleware('permission:'.StaffPermission::RanksManage->value)->group(function (): void {
+        Route::post('tayar-ranks', [TayarRankController::class, 'store'])->name('tayar-ranks.store');
+        Route::patch('tayar-ranks/{tayarRank}', [TayarRankController::class, 'update'])->name('tayar-ranks.update');
+        Route::delete('tayar-ranks/{tayarRank}', [TayarRankController::class, 'destroy'])->name('tayar-ranks.destroy');
+    });
 
     Route::middleware('permission:'.StaffPermission::StaffManage->value)->group(function (): void {
         Route::get('staff', [StaffController::class, 'index'])->name('staff.index');
         Route::post('staff', [StaffController::class, 'store'])->name('staff.store');
+        Route::get('staff/{staff}', [StaffController::class, 'show'])->name('staff.show');
+        Route::patch('staff/{staff}', [StaffController::class, 'update'])->name('staff.update');
+        Route::delete('staff/{staff}', [StaffController::class, 'destroy'])->name('staff.destroy');
         Route::put('staff/{staff}/role', [StaffController::class, 'updateRole'])->name('staff.role.update');
         Route::post('staff/{staff}/block', [StaffController::class, 'block'])->name('staff.block');
         Route::post('staff/{staff}/unblock', [StaffController::class, 'unblock'])->name('staff.unblock');

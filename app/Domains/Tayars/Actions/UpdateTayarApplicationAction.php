@@ -14,21 +14,27 @@ class UpdateTayarApplicationAction
 
     /**
      * Changing a reviewed attribute sends an approved or rejected application back to pending (the tayar goes offline).
-     * Decided from the locked row, so a review that lands at the same moment is never overwritten.
+     * Decided from the locked row, so a review that lands at the same moment is never overwritten. With $byStaff,
+     * an approved application stays approved and a rejected one doesn't have to wait: staff made the change.
      *
      * @param  array{national_id_number?: string}  $attributes
      *
      * @throws ValidationException while a rejected applicant still has to wait, or when another application took the number
      */
-    public function handle(TayarProfile $profile, array $attributes): TayarProfile
+    public function handle(TayarProfile $profile, array $attributes, bool $byStaff = false): TayarProfile
     {
         try {
-            $returnedToPending = DB::transaction(function () use ($profile, $attributes): bool {
+            $returnedToPending = DB::transaction(function () use ($profile, $attributes, $byStaff): bool {
                 $locked = TayarProfile::query()->lockForUpdate()->findOrFail($profile->id);
-                $locked->ensureCanChangeApplication();
+
+                if (! $byStaff) {
+                    $locked->ensureCanChangeApplication();
+                }
 
                 $locked->fill($attributes);
-                $returnedToPending = $locked->isDirty(TayarProfile::REVIEWED_ATTRIBUTES) && $locked->returnToPendingReview();
+                $returnedToPending = $locked->isDirty(TayarProfile::REVIEWED_ATTRIBUTES)
+                    && ! ($byStaff && $locked->isApproved())
+                    && $locked->returnToPendingReview();
                 $locked->save();
 
                 if ($returnedToPending) {

@@ -3,13 +3,22 @@
 namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domains\Accounts\Actions\BlockUserAction;
+use App\Domains\Accounts\Actions\CreateCustomerAction;
+use App\Domains\Accounts\Actions\DeleteUserAction;
 use App\Domains\Accounts\Actions\UnblockUserAction;
+use App\Domains\Accounts\Actions\UpdateUserAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Admin\BlockUserRequest;
 use App\Http\Requests\Api\V1\Admin\ListUsersRequest;
+use App\Http\Requests\Api\V1\Admin\StoreCustomerRequest;
+use App\Http\Requests\Api\V1\Admin\UpdateCustomerRequest;
 use App\Http\Resources\Api\V1\Admin\CustomerResource;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response as HttpStatus;
 
 class UserController extends Controller
 {
@@ -21,7 +30,7 @@ class UserController extends Controller
     /**
      * @var list<string>
      */
-    private const array DETAIL_RELATIONS = ['media', 'businessProfile.businessType', 'businessProfile.links', 'businessProfile.media'];
+    public const array DETAIL_RELATIONS = ['media', 'businessProfile.businessType', 'businessProfile.links', 'businessProfile.media'];
 
     /**
      * Customer and business accounts (never staff), newest first.
@@ -52,6 +61,43 @@ class UserController extends Controller
     public function show(User $customer): CustomerResource
     {
         return CustomerResource::make($customer->load(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Create a business or tayar account; the phone counts as verified.
+     */
+    public function store(StoreCustomerRequest $request, CreateCustomerAction $createCustomer): JsonResponse
+    {
+        $customer = $createCustomer->handle(
+            $request->validated('name'),
+            $request->phoneNumber(),
+            $request->validated('password'),
+            $request->registerAs(),
+            $request->userLocale(),
+            $request->validated('email'),
+        );
+
+        return CustomerResource::make($customer->load(self::DETAIL_RELATIONS))
+            ->response()
+            ->setStatusCode(HttpStatus::HTTP_CREATED);
+    }
+
+    /**
+     * Update a customer's name, phone, email or language; send only the fields that change.
+     */
+    public function update(UpdateCustomerRequest $request, User $customer, UpdateUserAction $updateUser): CustomerResource
+    {
+        return CustomerResource::make($updateUser->handle($customer, $request->validated())->load(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Delete a customer with no orders and no wallet transactions, with their profiles and documents.
+     */
+    public function destroy(Request $request, User $customer, DeleteUserAction $deleteUser): Response
+    {
+        $deleteUser->handle($customer, $request->user());
+
+        return response()->noContent();
     }
 
     /**

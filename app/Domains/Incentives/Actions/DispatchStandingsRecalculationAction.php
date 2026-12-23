@@ -3,6 +3,7 @@
 namespace App\Domains\Incentives\Actions;
 
 use App\Domains\Accounts\Models\BusinessProfile;
+use App\Domains\Incentives\Models\TayarRank;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Jobs\RecalculateBusinessRatingsChunk;
 use App\Jobs\RecalculateTayarRanksChunk;
@@ -22,6 +23,9 @@ class DispatchStandingsRecalculationAction
      */
     public function handle(CarbonInterface $now, bool $runNow = false): int
     {
+        // The run must rank against the current ladder, never one cached before a change.
+        TayarRank::forgetLadder();
+
         $now = CarbonImmutable::instance($now);
         $jobs = [];
 

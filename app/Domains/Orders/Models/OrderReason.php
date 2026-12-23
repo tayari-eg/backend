@@ -3,6 +3,7 @@
 namespace App\Domains\Orders\Models;
 
 use App\Domains\Orders\Enums\OrderReasonType;
+use App\Models\Concerns\HasTranslatedNameSearch;
 use Database\Factories\OrderReasonFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Scope;
@@ -10,6 +11,7 @@ use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Spatie\Translatable\HasTranslations;
 
 /**
@@ -20,7 +22,7 @@ use Spatie\Translatable\HasTranslations;
 class OrderReason extends Model
 {
     /** @use HasFactory<OrderReasonFactory> */
-    use HasFactory, HasTranslations;
+    use HasFactory, HasTranslatedNameSearch, HasTranslations;
 
     /**
      * @var list<string>
@@ -37,6 +39,26 @@ class OrderReason extends Model
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];
+    }
+
+    /**
+     * Deleted orders too: they still hold the foreign key.
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function cancelledOrders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'cancel_reason_id')->withTrashed();
+    }
+
+    /**
+     * Deleted orders too: they still hold the foreign key.
+     *
+     * @return HasMany<Order, $this>
+     */
+    public function notDeliveredOrders(): HasMany
+    {
+        return $this->hasMany(Order::class, 'not_delivered_reason_id')->withTrashed();
     }
 
     /**

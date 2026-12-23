@@ -51,6 +51,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use RuntimeException;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -67,8 +68,8 @@ class SeedersTest extends TestCase
         $this->assertSame(['admin', 'ops', 'super_admin', 'support'], Role::query()->where('guard_name', 'web')->orderBy('name')->pluck('name')->all());
         $this->assertSame($this->permissionNames(StaffRole::Admin), $this->rolePermissions('admin'));
         $this->assertNotContains(StaffPermission::StaffManage->value, $this->rolePermissions('admin'));
-        $this->assertSame(['areas.view', 'business_profiles.review', 'business_profiles.view', 'business_types.view', 'categories.view', 'modes.view', 'national_ids.review', 'national_ids.view', 'orders.manage', 'orders.view', 'pricing_rules.view', 'ranks.manage', 'ranks.view', 'ratings.moderate', 'ratings.view', 'tayars.review', 'tayars.view', 'users.block', 'users.view', 'vehicle_types.view', 'wallets.settle', 'wallets.view'], $this->rolePermissions('ops'));
-        $this->assertSame(['areas.view', 'business_profiles.view', 'business_types.view', 'categories.view', 'modes.view', 'national_ids.view', 'orders.view', 'pricing_rules.view', 'ranks.view', 'ratings.view', 'tayars.view', 'users.view', 'vehicle_types.view', 'wallets.view'], $this->rolePermissions('support'));
+        $this->assertSame(['areas.view', 'business_profiles.review', 'business_profiles.view', 'business_types.view', 'categories.view', 'modes.view', 'national_ids.review', 'national_ids.view', 'order_reasons.view', 'orders.manage', 'orders.view', 'pricing_rules.view', 'ranks.manage', 'ranks.view', 'ratings.moderate', 'ratings.view', 'tayars.review', 'tayars.view', 'users.block', 'users.view', 'vehicle_types.view', 'wallets.settle', 'wallets.view'], $this->rolePermissions('ops'));
+        $this->assertSame(['areas.view', 'business_profiles.view', 'business_types.view', 'categories.view', 'modes.view', 'national_ids.view', 'order_reasons.view', 'orders.view', 'pricing_rules.view', 'ranks.view', 'ratings.view', 'tayars.view', 'users.view', 'vehicle_types.view', 'wallets.view'], $this->rolePermissions('support'));
         $this->assertContains(StaffPermission::PricingRulesManage->value, $this->rolePermissions('admin'));
         $this->assertContains(StaffPermission::OrdersManage->value, $this->rolePermissions('admin'));
         $this->assertContains(StaffPermission::TayarsReview->value, $this->rolePermissions('admin'));
@@ -491,5 +492,45 @@ class SeedersTest extends TestCase
         $this->assertDatabaseCount('pricing_rules', 0);
         $this->assertDatabaseCount('business_profiles', 0);
         $this->assertDatabaseCount('tayar_profiles', 0);
+    }
+
+    public function test_seeding_again_never_brings_back_ranks_or_reasons_staff_deleted_or_renamed(): void
+    {
+        $this->seed([TayarRankSeeder::class, OrderReasonSeeder::class]);
+        TayarRank::query()->where('code', 'senior_captain')->delete();
+        TayarRank::factory()->create(['code' => 'legend', 'level' => 9]);
+        $other = OrderReason::query()->ofType(OrderReasonType::Cancel)->where('name->en', 'Other')->sole();
+        $other->update(['name' => ['ar' => 'غير ذلك', 'en' => 'Something else']]);
+        OrderReason::query()->ofType(OrderReasonType::NotDelivered)->delete();
+
+        $this->seed([TayarRankSeeder::class, OrderReasonSeeder::class]);
+
+        $this->assertSame(['trainee', 'tayar', 'captain', 'legend'], TayarRank::query()->orderBy('level')->pluck('code')->all());
+        $this->assertDatabaseCount('order_reasons', 5);
+        $this->assertFalse(OrderReason::query()->where('name->en', 'Other')->exists());
+    }
+
+    public function test_a_rank_or_reason_seed_that_stops_halfway_leaves_nothing_so_the_next_run_fills_the_table(): void
+    {
+        foreach ([[TayarRankSeeder::class, TayarRank::class, 4], [OrderReasonSeeder::class, OrderReason::class, 10]] as [$seeder, $model, $total]) {
+            $created = 0;
+            $model::created(function () use (&$created): void {
+                if (++$created === 2) {
+                    throw new RuntimeException('Stopped halfway.');
+                }
+            });
+
+            try {
+                $this->seed($seeder);
+                $this->fail('The seeder was expected to stop.');
+            } catch (RuntimeException $exception) {
+                $this->assertSame('Stopped halfway.', $exception->getMessage());
+            }
+
+            $this->assertSame(0, $model::query()->count());
+
+            $this->seed($seeder);
+            $this->assertSame($total, $model::query()->count());
+        }
     }
 }

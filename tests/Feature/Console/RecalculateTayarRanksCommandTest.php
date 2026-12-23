@@ -3,6 +3,7 @@
 namespace Tests\Feature\Console;
 
 use App\Domains\Accounts\Models\BusinessProfile;
+use App\Domains\Incentives\Models\TayarRank;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Orders\Models\OrderRating;
@@ -76,5 +77,16 @@ class RecalculateTayarRanksCommandTest extends TestCase
         $this->assertNotNull($event);
         $this->assertSame('0 3 * * *', $event->expression);
         $this->assertSame(config('app.business_timezone'), $event->timezone);
+    }
+
+    public function test_the_run_starts_from_the_current_ladder_not_a_stale_cached_one(): void
+    {
+        $this->seed(TayarRankSeeder::class);
+        TayarRank::ladder();
+        TayarRank::query()->where('code', 'captain')->update(['min_delivered_orders_30d' => 70]);
+
+        $this->artisan('tayars:recalculate-ranks --now')->assertSuccessful();
+
+        $this->assertSame(70, TayarRank::ladder()->firstWhere('code', 'captain')->min_delivered_orders_30d);
     }
 }

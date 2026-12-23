@@ -171,6 +171,7 @@ return [
                 | `test` | the user (server `push:test` command) | none | nothing |
                 | `order_offer` | a tayar, for a new offer | `order_id`, `offer_id` | the work screen, then **Get my offers** at once (the offer lasts :offer_timeout_seconds seconds) |
                 | `order_accepted` | the sender, when a tayar accepts | `order_id` | **Order details** (client mode) |
+                | `order_price_changed` | the sender, when staff changed the shipping price of an order still looking for a tayar (the body has the old and new price) | `order_id` | **Order details** (client mode) |
                 | `order_no_tayar` | the sender, when no tayar accepted in time and the order was cancelled | `order_id` | **Order details** (client mode) |
                 | `order_cancelled` | the tayar of an accepted order the sender or staff cancelled | `order_id`, `cancelled_by_type` (`sender` or `staff`) | **My order** (tayar mode) |
                 | `order_picked_up` | the sender, when the tayar picked the order up | `order_id` | **Order details** (client mode) |

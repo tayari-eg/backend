@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Domains\Incentives\Models\TayarRank;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class TayarRankSeeder extends Seeder
 {
@@ -18,15 +19,20 @@ class TayarRankSeeder extends Seeder
     ];
 
     /**
-     * Idempotent: creates a missing rank by its code and never overwrites what staff have edited.
+     * Only fills an empty table, so ranks staff edited or deleted stay that way.
      */
     public function run(): void
     {
-        foreach (self::RANKS as $rank) {
-            if (! TayarRank::query()->where('code', $rank['code'])->exists()) {
+        if (TayarRank::query()->exists()) {
+            return;
+        }
+
+        // All or nothing: a half-filled table would be skipped by every later run.
+        DB::transaction(function (): void {
+            foreach (self::RANKS as $rank) {
                 (new TayarRank)->forceFill($rank)->save();
             }
-        }
+        });
 
         // DatabaseSeeder runs without model events, so the saved hook doesn't clear the cache.
         TayarRank::forgetLadder();

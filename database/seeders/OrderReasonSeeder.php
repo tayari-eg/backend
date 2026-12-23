@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Domains\Orders\Enums\OrderReasonType;
 use App\Domains\Orders\Models\OrderReason;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
 
 class OrderReasonSeeder extends Seeder
 {
@@ -31,12 +32,19 @@ class OrderReasonSeeder extends Seeder
     ];
 
     /**
-     * Idempotent: creates a missing reason by its type and English name and never overwrites what staff have edited.
+     * Only fills an empty table, so reasons staff edited or deleted stay that way.
      */
     public function run(): void
     {
-        $this->seedReasons(OrderReasonType::Cancel, self::CANCEL_REASONS);
-        $this->seedReasons(OrderReasonType::NotDelivered, self::NOT_DELIVERED_REASONS);
+        if (OrderReason::query()->exists()) {
+            return;
+        }
+
+        // All or nothing: a half-filled table would be skipped by every later run.
+        DB::transaction(function (): void {
+            $this->seedReasons(OrderReasonType::Cancel, self::CANCEL_REASONS);
+            $this->seedReasons(OrderReasonType::NotDelivered, self::NOT_DELIVERED_REASONS);
+        });
     }
 
     /**
@@ -45,19 +53,12 @@ class OrderReasonSeeder extends Seeder
     private function seedReasons(OrderReasonType $type, array $names): void
     {
         foreach ($names as $index => $name) {
-            $exists = OrderReason::query()
-                ->ofType($type)
-                ->where('name->en', $name['en'])
-                ->exists();
-
-            if (! $exists) {
-                OrderReason::query()->create([
-                    'type' => $type,
-                    'name' => $name,
-                    'is_active' => true,
-                    'sort_order' => $index + 1,
-                ]);
-            }
+            OrderReason::query()->create([
+                'type' => $type,
+                'name' => $name,
+                'is_active' => true,
+                'sort_order' => $index + 1,
+            ]);
         }
     }
 }

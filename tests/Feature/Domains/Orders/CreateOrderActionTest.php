@@ -12,6 +12,7 @@ use App\Domains\Orders\Models\OrderOffer;
 use App\Domains\Pricing\Actions\CalculateShippingFeeAction;
 use App\Domains\Pricing\Models\PricingRule;
 use App\Models\User;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
@@ -204,5 +205,29 @@ class CreateOrderActionTest extends TestCase
 
         $this->assertDatabaseCount('orders', 0);
         $this->assertDatabaseCount('order_status_histories', 0);
+    }
+
+    public function test_a_profile_deleted_or_no_longer_approved_after_validation_refuses_the_order(): void
+    {
+        $staff = $this->createStaffUser();
+        BusinessProfile::query()->where('user_id', $this->sender->id)->update(['verification_status' => 'pending']);
+
+        try {
+            app(CreateOrderAction::class)->handle($this->sender, $this->attributes(), $staff);
+            $this->fail('The order was expected to be refused.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['sender_id' => [__('admin.sender_not_approved')]], $exception->errors());
+        }
+
+        BusinessProfile::query()->where('user_id', $this->sender->id)->delete();
+
+        try {
+            app(CreateOrderAction::class)->handle($this->sender, $this->attributes());
+            $this->fail('The order was expected to be refused.');
+        } catch (AuthorizationException $exception) {
+            $this->assertSame(__('orders.business_not_approved'), $exception->getMessage());
+        }
+
+        $this->assertDatabaseCount('orders', 0);
     }
 }

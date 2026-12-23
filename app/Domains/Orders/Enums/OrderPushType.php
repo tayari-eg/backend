@@ -9,6 +9,7 @@ enum OrderPushType: string
 {
     case OrderOffer = 'order_offer';
     case OrderAccepted = 'order_accepted';
+    case OrderPriceChanged = 'order_price_changed';
     case OrderNoTayar = 'order_no_tayar';
     case OrderCancelled = 'order_cancelled';
     case OrderPickedUp = 'order_picked_up';

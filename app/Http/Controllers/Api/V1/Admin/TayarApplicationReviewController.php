@@ -22,7 +22,7 @@ class TayarApplicationReviewController extends Controller
     /**
      * @var list<string>
      */
-    private const array DETAIL_RELATIONS = [...self::LIST_RELATIONS, 'reviewer', 'reviews.reviewer'];
+    public const array DETAIL_RELATIONS = [...self::LIST_RELATIONS, 'reviewer', 'reviews.reviewer'];
 
     /**
      * Tayar applications by status (pending by default), oldest first.

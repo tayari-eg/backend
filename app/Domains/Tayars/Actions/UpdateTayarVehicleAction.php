@@ -16,22 +16,28 @@ class UpdateTayarVehicleAction
     /**
      * Changing the type or the plate sends an approved or rejected application back to pending (the tayar goes offline).
      * Decided from the locked profile and vehicle rows (profile first, then vehicle), so a review or another edit that
-     * lands at the same moment is never overwritten.
+     * lands at the same moment is never overwritten. With $byStaff,
+     * an approved application stays approved and a rejected one doesn't have to wait: staff made the change.
      *
      * @param  array{vehicle_type_id?: int, plate_number?: ?string, model?: ?string, color?: ?string, year?: ?int}  $attributes
      *
      * @throws ValidationException while a rejected applicant still has to wait, or when another vehicle took the plate
      */
-    public function handle(Vehicle $vehicle, array $attributes): Vehicle
+    public function handle(Vehicle $vehicle, array $attributes, bool $byStaff = false): Vehicle
     {
         try {
-            [$profile, $returnedToPending] = DB::transaction(function () use ($vehicle, $attributes): array {
+            [$profile, $returnedToPending] = DB::transaction(function () use ($vehicle, $attributes, $byStaff): array {
                 $profile = TayarProfile::query()->lockForUpdate()->findOrFail($vehicle->tayar_profile_id);
                 $lockedVehicle = Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);
-                $profile->ensureCanChangeApplication();
+
+                if (! $byStaff) {
+                    $profile->ensureCanChangeApplication();
+                }
 
                 $lockedVehicle->fill($attributes);
-                $returnedToPending = $lockedVehicle->isDirty(Vehicle::REVIEWED_ATTRIBUTES) && $profile->returnToPendingReview();
+                $returnedToPending = $lockedVehicle->isDirty(Vehicle::REVIEWED_ATTRIBUTES)
+                    && ! ($byStaff && $profile->isApproved())
+                    && $profile->returnToPendingReview();
                 $lockedVehicle->save();
                 $profile->save();
 

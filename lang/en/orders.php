@@ -27,5 +27,7 @@ return [
     'rating_not_delivered' => 'Only delivered orders can be rated.',
     'rating_closed' => 'The time to rate this order is over.',
     'rating_business_only' => 'Only orders sent by a business can be rated for now.',
+    'cannot_edit' => 'Only an order still looking for a tayar can be edited.',
+    'cannot_delete' => 'A tayar accepted this order, so it cannot be deleted. Cancel it instead if it was not picked up yet.',
 
 ];
