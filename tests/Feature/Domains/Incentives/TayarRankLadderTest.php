@@ -31,4 +31,18 @@ class TayarRankLadderTest extends TestCase
             $this->assertTrue($ladder[1]->exists);
         }
     }
+
+    public function test_a_stale_ladder_expires_after_an_hour(): void
+    {
+        $this->seed(TayarRankSeeder::class);
+        TayarRank::ladder();
+        // A bulk update runs no model hook, so the cached ladder is now stale.
+        TayarRank::query()->where('code', 'captain')->update(['min_delivered_orders_30d' => 70]);
+
+        $this->travel(59)->minutes();
+        $this->assertSame(80, TayarRank::ladder()->firstWhere('code', 'captain')->min_delivered_orders_30d);
+
+        $this->travel(2)->minutes();
+        $this->assertSame(70, TayarRank::ladder()->firstWhere('code', 'captain')->min_delivered_orders_30d);
+    }
 }

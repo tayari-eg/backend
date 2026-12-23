@@ -147,4 +147,35 @@ class TayarRankManagementTest extends TestCase
             ->assertOk()
             ->assertJsonMissingPath('data.rating');
     }
+
+    public function test_a_new_rank_goes_on_top_and_needs_at_least_what_the_top_rank_needs(): void
+    {
+        Sanctum::actingAs($this->createStaffUser(StaffRole::Admin));
+        TayarRank::ladder();
+        $payload = ['code' => 'legend', 'name' => ['ar' => 'أسطورة', 'en' => 'Legend'], 'min_delivered_orders_30d' => 200, 'min_rating' => '4.9', 'color' => '#000000'];
+
+        $this->postJson(route('api.v1.admin.tayar-ranks.store'), [...$payload, 'min_delivered_orders_30d' => 100, 'min_rating' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['min_delivered_orders_30d', 'min_rating']);
+        $this->postJson(route('api.v1.admin.tayar-ranks.store'), [...$payload, 'code' => 'captain'])->assertUnprocessable()->assertJsonValidationErrors('code');
+
+        $this->postJson(route('api.v1.admin.tayar-ranks.store'), $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.level', 5)
+            ->assertJsonPath('data.tayars_count', 0);
+        $this->assertSame('legend', TayarRank::ladder()->last()->code);
+    }
+
+    public function test_only_a_rank_nobody_ever_held_is_deleted_and_never_the_starting_one(): void
+    {
+        Sanctum::actingAs($this->createStaffUser(StaffRole::Admin));
+        TayarProfile::factory()->approved()->create()->forceFill(['rank_id' => $this->rank('captain')->id])->save();
+        TayarRank::ladder();
+
+        $this->deleteJson(route('api.v1.admin.tayar-ranks.destroy', $this->rank('trainee')))->assertUnprocessable()->assertJsonPath('errors.tayar_rank.0', __('admin.tayar_rank_is_starting'));
+        $this->deleteJson(route('api.v1.admin.tayar-ranks.destroy', $this->rank('captain')))->assertUnprocessable()->assertJsonPath('errors.tayar_rank.0', __('admin.tayar_rank_in_use'));
+        $this->deleteJson(route('api.v1.admin.tayar-ranks.destroy', $this->rank('senior_captain')))->assertNoContent();
+
+        $this->assertSame(['trainee', 'tayar', 'captain'], TayarRank::ladder()->pluck('code')->all());
+    }
 }

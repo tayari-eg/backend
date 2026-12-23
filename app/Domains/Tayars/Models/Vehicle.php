@@ -4,6 +4,7 @@ namespace App\Domains\Tayars\Models;
 
 use App\Domains\Tayars\Enums\VehicleDocument;
 use App\Domains\Tayars\Enums\VehicleStatus;
+use App\Models\Concerns\OwnsDocuments;
 use Database\Factories\VehicleFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
@@ -18,7 +19,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class Vehicle extends Model implements HasMedia
 {
     /** @use HasFactory<VehicleFactory> */
-    use HasFactory, InteractsWithMedia;
+    use HasFactory, InteractsWithMedia, OwnsDocuments;
 
     /**
      * Changing one of these sends the application back to review.

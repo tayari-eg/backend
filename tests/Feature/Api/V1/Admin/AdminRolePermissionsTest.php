@@ -12,6 +12,7 @@ use App\Domains\Catalog\Models\Mode;
 use App\Domains\Incentives\Models\TayarRank;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Orders\Models\OrderRating;
+use App\Domains\Orders\Models\OrderReason;
 use App\Domains\Pricing\Models\PricingRule;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Domains\Tayars\Models\Vehicle;
@@ -31,9 +32,10 @@ class AdminRolePermissionsTest extends TestCase
     use RefreshDatabase;
 
     /**
-     * Every admin route: the HTTP method, the route parameter it needs, and the permission it requires.
+     * Every admin route: the HTTP method, the route parameter it needs, the permission it requires, and any fixed
+     * route parameters.
      *
-     * @var array<string, array{string, ?string, StaffPermission}>
+     * @var array<string, array{0: string, 1: ?string, 2: StaffPermission, 3?: array<string, string>}>
      */
     private const array ROUTES = [
         'api.v1.admin.business-profiles.index' => ['GET', null, StaffPermission::BusinessProfilesView],
@@ -127,6 +129,38 @@ class AdminRolePermissionsTest extends TestCase
         'api.v1.admin.staff.role.update' => ['PUT', 'staff', StaffPermission::StaffManage],
         'api.v1.admin.staff.block' => ['POST', 'staff', StaffPermission::StaffManage],
         'api.v1.admin.staff.unblock' => ['POST', 'staff', StaffPermission::StaffManage],
+        'api.v1.admin.users.business-profile.store' => ['POST', 'customer', StaffPermission::BusinessProfilesManage],
+        'api.v1.admin.business-profiles.update' => ['PATCH', 'businessProfile', StaffPermission::BusinessProfilesManage],
+        'api.v1.admin.business-profiles.destroy' => ['DELETE', 'businessProfile', StaffPermission::BusinessProfilesManage],
+        'api.v1.admin.users.store' => ['POST', null, StaffPermission::UsersManage],
+        'api.v1.admin.users.update' => ['PATCH', 'customer', StaffPermission::UsersManage],
+        'api.v1.admin.users.destroy' => ['DELETE', 'customer', StaffPermission::UsersManage],
+        'api.v1.admin.users.national-id.store' => ['POST', 'customer', StaffPermission::UsersManage],
+        'api.v1.admin.users.tayar-profile.store' => ['POST', 'customer', StaffPermission::TayarsManage],
+        'api.v1.admin.tayar-applications.update' => ['PATCH', 'tayarProfile', StaffPermission::TayarsManage],
+        'api.v1.admin.tayar-applications.destroy' => ['DELETE', 'tayarProfile', StaffPermission::TayarsManage],
+        'api.v1.admin.tayar-applications.vehicle.store' => ['POST', 'tayarProfile', StaffPermission::TayarsManage],
+        'api.v1.admin.tayar-applications.vehicle.update' => ['PATCH', 'tayarProfile', StaffPermission::TayarsManage],
+        'api.v1.admin.tayar-applications.vehicle.destroy' => ['DELETE', 'tayarProfile', StaffPermission::TayarsManage],
+        'api.v1.admin.orders.estimate' => ['POST', null, StaffPermission::OrdersManage],
+        'api.v1.admin.orders.store' => ['POST', null, StaffPermission::OrdersManage],
+        'api.v1.admin.orders.update' => ['PATCH', 'order', StaffPermission::OrdersManage],
+        'api.v1.admin.orders.destroy' => ['DELETE', 'order', StaffPermission::OrdersManage],
+        'api.v1.admin.order-reasons.index' => ['GET', null, StaffPermission::OrderReasonsView],
+        'api.v1.admin.order-reasons.show' => ['GET', 'orderReason', StaffPermission::OrderReasonsView],
+        'api.v1.admin.order-reasons.store' => ['POST', null, StaffPermission::OrderReasonsManage],
+        'api.v1.admin.order-reasons.update' => ['PATCH', 'orderReason', StaffPermission::OrderReasonsManage],
+        'api.v1.admin.order-reasons.activate' => ['POST', 'orderReason', StaffPermission::OrderReasonsManage],
+        'api.v1.admin.order-reasons.deactivate' => ['POST', 'orderReason', StaffPermission::OrderReasonsManage],
+        'api.v1.admin.order-reasons.destroy' => ['DELETE', 'orderReason', StaffPermission::OrderReasonsManage],
+        'api.v1.admin.tayar-ranks.store' => ['POST', null, StaffPermission::RanksManage],
+        'api.v1.admin.tayar-ranks.destroy' => ['DELETE', 'tayarRank', StaffPermission::RanksManage],
+        'api.v1.admin.staff.show' => ['GET', 'staff', StaffPermission::StaffManage],
+        'api.v1.admin.staff.update' => ['PATCH', 'staff', StaffPermission::StaffManage],
+        'api.v1.admin.staff.destroy' => ['DELETE', 'staff', StaffPermission::StaffManage],
+        'api.v1.admin.business-profiles.documents.store' => ['POST', 'businessProfile', StaffPermission::BusinessProfilesManage, ['collection' => 'tax_card']],
+        'api.v1.admin.tayar-applications.documents.store' => ['POST', 'tayarProfile', StaffPermission::TayarsManage, ['collection' => 'personal_photo']],
+        'api.v1.admin.tayar-applications.vehicle.documents.store' => ['POST', 'tayarProfile', StaffPermission::TayarsManage, ['collection' => 'vehicle_photos']],
     ];
 
     /**
@@ -160,6 +194,7 @@ class AdminRolePermissionsTest extends TestCase
             'area' => Area::factory()->create(),
             'pricingRule' => PricingRule::factory()->create(),
             'order' => Order::factory()->create(),
+            'orderReason' => OrderReason::factory()->create(),
             'wallet' => Wallet::factory()->create(),
             'walletPosting' => $this->postToWallet(Wallet::factory()->create(), '10.00'),
             'walletAdjustmentReason' => WalletAdjustmentReason::factory()->create(),
@@ -176,7 +211,7 @@ class AdminRolePermissionsTest extends TestCase
         $model = $this->routeModel($parameter);
         Sanctum::actingAs($this->createStaffUser($role));
 
-        $status = $this->json($method, route($routeName, $model === null ? [] : [$parameter => $model]))->getStatusCode();
+        $status = $this->json($method, route($routeName, [...($model === null ? [] : [$parameter => $model]), ...(self::ROUTES[$routeName][3] ?? [])]))->getStatusCode();
 
         $isAllowed = $role === StaffRole::SuperAdmin || in_array($permission, $role->permissions(), true);
 

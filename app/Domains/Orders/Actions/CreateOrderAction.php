@@ -2,6 +2,7 @@
 
 namespace App\Domains\Orders\Actions;
 
+use App\Domains\Accounts\Models\BusinessProfile;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Enums\ShippingPaidBy;
@@ -11,6 +12,7 @@ use App\Domains\Pricing\Actions\CalculateShippingFeeAction;
 use App\Domains\Pricing\Data\GeoPoint;
 use App\Models\User;
 use Brick\Math\BigDecimal;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -27,13 +29,14 @@ class CreateOrderAction
     /**
      * Creates the order in looking_for_tayar at the fee the sender saw; OrderCreated then starts the search for a tayar.
      * The same idempotency key from the same sender returns the order it already created (wasRecentlyCreated is false),
-     * even for two taps racing each other. Amounts and coordinates arrive as decimal strings.
+     * even for two taps racing each other. With $creator, staff create it for the sender, and the status history says so. Amounts and coordinates arrive as decimal strings.
      *
      * @param  array{idempotency_key: string, category_id: int, details?: string|null, pickup_address: string, pickup_lat: string, pickup_lng: string, pickup_contact_phone?: string|null, dropoff_address: string, dropoff_lat: string, dropoff_lng: string, receiver_name: string, receiver_phone: string, goods_value: string, shipping_paid_by: string, shipping_fee: string}  $attributes
      *
+     * @throws AuthorizationException when the sender's business profile is no longer approved
      * @throws ValidationException when the route can't be priced, the fee changed (errors.shipping_fee), or the key's order was deleted (errors.idempotency_key)
      */
-    public function handle(User $sender, array $attributes): Order
+    public function handle(User $sender, array $attributes, ?User $creator = null): Order
     {
         $existing = $this->existingOrder($sender, $attributes['idempotency_key']);
 
@@ -66,7 +69,7 @@ class CreateOrderAction
 
         for ($attempt = 1; ; $attempt++) {
             try {
-                return $this->insert($sender, $orderAttributes);
+                return $this->insert($sender, $orderAttributes, $creator ?? $sender);
             } catch (UniqueConstraintViolationException $exception) {
                 // Caught outside the transaction: PostgreSQL aborts a transaction after a failed insert.
                 $existing = $this->existingOrder($sender, $attributes['idempotency_key']);
@@ -85,9 +88,11 @@ class CreateOrderAction
     /**
      * @param  array<string, mixed>  $orderAttributes
      */
-    private function insert(User $sender, array $orderAttributes): Order
+    private function insert(User $sender, array $orderAttributes, User $creator): Order
     {
-        return DB::transaction(function () use ($sender, $orderAttributes): Order {
+        return DB::transaction(function () use ($sender, $orderAttributes, $creator): Order {
+            $this->ensureStillApproved($sender, $creator);
+
             $order = new Order($orderAttributes);
             $order->forceFill([
                 'code' => Order::newCode(),
@@ -100,13 +105,35 @@ class CreateOrderAction
             $order->statusHistories()->create([
                 'from_status' => null,
                 'to_status' => OrderStatus::LookingForTayar,
-                'changed_by' => $sender->id,
+                'changed_by' => $creator->id,
             ]);
 
             OrderCreated::dispatch($order);
 
             return $order;
         });
+    }
+
+    /**
+     * The request checked this before the lock. DeleteBusinessProfileAction locks the sender too, so the profile can't
+     * go away between this check and the insert.
+     *
+     * @throws AuthorizationException for the business itself, the same answer as OrderPolicy::create()
+     * @throws ValidationException (errors.sender_id) when staff create the order
+     */
+    private function ensureStillApproved(User $sender, User $creator): void
+    {
+        User::query()->whereKey($sender->id)->sharedLock()->first();
+
+        if (BusinessProfile::query()->where('user_id', $sender->id)->first()?->isApproved() === true) {
+            return;
+        }
+
+        if ($creator->is($sender)) {
+            throw new AuthorizationException(__('orders.business_not_approved'));
+        }
+
+        throw ValidationException::withMessages(['sender_id' => __('admin.sender_not_approved')]);
     }
 
     /**

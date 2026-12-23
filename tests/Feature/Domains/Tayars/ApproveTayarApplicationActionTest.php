@@ -56,4 +56,20 @@ class ApproveTayarApplicationActionTest extends TestCase
 
         app(ApproveTayarApplicationAction::class)->handle($profile, $this->createStaffUser());
     }
+
+    public function test_an_application_without_a_vehicle_is_not_approved_and_gets_no_bonus(): void
+    {
+        $profile = TayarProfile::factory()->create();
+
+        try {
+            app(ApproveTayarApplicationAction::class)->handle($profile, $this->createStaffUser());
+            $this->fail('The approval was expected to be refused.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['vehicle' => [__('tayars.approval_needs_vehicle')]], $exception->errors());
+        }
+
+        $this->assertSame(TayarStatus::Pending, $profile->refresh()->status);
+        $this->assertDatabaseCount('tayar_reviews', 0);
+        $this->assertDatabaseCount('wallet_transactions', 0);
+    }
 }

@@ -17,6 +17,11 @@ return [
         'body' => ':tayar is on the way to pick up order :code.',
     ],
 
+    'order_price_changed' => [
+        'title' => 'Shipping price changed',
+        'body' => 'Tayari changed order :code. The shipping price was :old EGP and is now :new EGP.',
+    ],
+
     'order_no_tayar' => [
         'title' => 'No tayar found',
         'body' => 'No tayar accepted order :code in time, so it was cancelled. You can send it again.',

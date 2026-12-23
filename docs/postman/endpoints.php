@@ -43,7 +43,7 @@ $pricingRuleNotFound = '- **404:** no pricing rule with this id.';
 $bilingualName = '`name.ar` and `name.en` (strings, both required): up to 100 characters each, as `{ "name": { "ar": "…", "en": "…" } }`';
 $amountRule = 'a number with up to 2 decimals, 0 to 99999999.99';
 $vehicleFields = '`id`, `vehicle_type` (`id`, `name`, `requires_license`, `can_carry_food`), `plate_number`, `model`, `color`, `year`, `status` (`pending` | `approved` | `rejected`), `is_active`, `documents` (`vehicle_license`: a file or null; `vehicle_photos`: a list of files; each file with a signed `url`)';
-$tayarProfileFields = "`id`, `status` (`pending` | `approved` | `rejected`), `rejection_reason`, `can_reapply_at` (when a rejected applicant may change the application again, or null), `reviewed_at`, `national_id_number`, `is_online`, `location` (`lat`, `lng`, `updated_at`, or null), `documents` (`national_id_front`, `national_id_back`, `criminal_record` (the فيش), `personal_photo`, `driving_license`: each a file with a signed `url`, or null), `vehicle` ({$vehicleFields}), `created_at`, `updated_at`";
+$tayarProfileFields = "`id`, `status` (`pending` | `approved` | `rejected`), `rejection_reason`, `can_reapply_at` (when a rejected applicant may change the application again, or null), `reviewed_at`, `national_id_number`, `is_online`, `location` (`lat`, `lng`, `updated_at`, or null), `documents` (`national_id_front`, `national_id_back`, `criminal_record` (the فيش), `personal_photo`, `driving_license`: each a file with a signed `url`, or null), `vehicle` ({$vehicleFields}; null after staff deleted it, until they add another), `created_at`, `updated_at`";
 $tayarAdminFields = "{$tayarProfileFields}, the applicant as `user` (`id`, `name`, `phone`, `status`), and `standing` (as of the last nightly run: `rank` (`id`, `code`, `name`, `level`, `color`; the lowest rank from approval), `rank_below_since` (when the tayar fell below the rank\'s needs, or null), `delivered_orders_30d`, `ratings_count_30d`, `rating_avg` (null below :min_ratings_for_average ratings), `updated_at`)";
 $tayarAdminDetailFields = "{$tayarAdminFields}, `reviewed_by` (`id`, `name`, or null) and `reviews` (every approval and rejection, oldest first: `decision`, `reason`, `reviewed_by`, `created_at`)";
 $workStatusFields = '`is_online`, `work_session` (`id`, `vehicle_id`, `mode` (`id`, `code`, `name`), `area` (`id`, `name`, or null), `radius_km` (or null), `destination` (`address`, `lat`, `lng`, or null), `started_at`; or null when offline), `location` (`lat`, `lng`, `updated_at`, or null)';
@@ -92,7 +92,7 @@ $myRatingFields = '`id`, `stars`, `comment`, `comment_hidden` (true when staff h
 $ratingErrors = '- **422:** field errors, or `errors.order` = "Only delivered orders can be rated.", "The time to rate this order is over." or "Only orders sent by a business can be rated for now."';
 $adminRatingFields = '`id`, `order` (`id`, `code`), `rater_role` (`business` | `tayar`), `rater` and `rated_user` (`id`, `name`, `phone`), `stars`, `comment` (even when hidden), `comment_hidden_at`, `comment_hidden_reason`, `comment_hidden_by` (`id`, `name`, `phone`, or null), `is_revealed` (true once the rated side can see it), `revealed_at`, `created_at`, `updated_at`';
 $ratingNotFound = '- **404:** no rating with this id.';
-$tayarRankFields = '`id`, `code` (`trainee` | `tayar` | `captain` | `senior_captain`, never changes), `name` (`ar` and `en`), `level` (1 is the starting rank; never changes), `min_delivered_orders_30d`, `min_rating` (the average rating needed, or null when none is), `color` (`#RRGGBB`), `tayars_count` (how many tayars hold it), `created_at`, `updated_at`';
+$tayarRankFields = '`id`, `code` (`trainee`, `tayar`, `captain`, `senior_captain`, or one staff added; never changes), `name` (`ar` and `en`), `level` (1 is the starting rank; never changes), `min_delivered_orders_30d`, `min_rating` (the average rating needed, or null when none is), `color` (`#RRGGBB`), `tayars_count` (how many tayars hold it), `created_at`, `updated_at`';
 $tayarRankNotFound = '- **404:** no rank with this id.';
 $idempotencyKey = '- `idempotency_key` (string, required): a UUID the panel makes once per form. Sending the same one again (a double click or a retry) returns the first result with 200 instead of recording it twice.';
 $cashOnly = 'Every order is cash for now: the tayar collects `amount_to_collect` from the receiver and owes it to Tayari.';
@@ -509,7 +509,7 @@ return [
         'request' => '- No body.',
         'success' => "**200** with `data`, the application: {$tayarProfileFields}.",
         'errors' => "- **404:** no application yet: show **Become a tayar**.\n{$loggedOut}\n{$clientOnly}\n{$upgrade}\n{$serverError}",
-        'notes' => "- `pending` = waiting for review; `approved` = tayar mode is open; `rejected` = show `rejection_reason`, and allow changes from `can_reapply_at` (about :tayar_reapply_hours hours after the rejection).\n- Document `url`s expire after :signed_url_minutes minutes.",
+        'notes' => "- `pending` = waiting for review; `approved` = tayar mode is open; `rejected` = show `rejection_reason`, and allow changes from `can_reapply_at` (about :tayar_reapply_hours hours after the rejection).\n- `vehicle` is null after staff deleted the vehicle: show \"No vehicle. Contact Tayari to add one.\" and hide the vehicle edit buttons. Only staff can add another; the application is `pending` until then.\n- Document `url`s expire after :signed_url_minutes minutes.",
     ],
 
     'api.v1.client.tayar-profile.update' => [
@@ -687,7 +687,7 @@ return [
         'who' => 'Staff with `tayars.review` (ops, admin, super admin).',
         'request' => '- Path `tayarProfile`: the application `id`. No body.',
         'success' => "**200** with `data`: {$tayarAdminDetailFields} (`status` = `approved`). Remove it from the pending tab.",
-        'errors' => "- **404:** no application with this id.\n- **422:** the application is not pending any more (`errors.status`): reload the list.\n{$loggedOut}\n{$staffOnly} Staff (except super admins) can't review their own application.\n{$serverError}",
+        'errors' => "- **404:** no application with this id.\n- **422:** the application is not pending any more (`errors.status`): reload the list.\n- **422:** `errors.vehicle`: the application has no vehicle. Use **Add vehicle** first.\n{$loggedOut}\n{$staffOnly} Staff (except super admins) can't review their own application.\n{$serverError}",
         'notes' => '- The tayar can switch to tayar mode and go online at once.\n- A first approval adds the EGP :signup_bonus signup bonus to the tayar\'s wallet (once per tayar; an application approved again after a review gets none).\n- A tayar without a rank gets the lowest one (متدرب, Trainee), with a rank history row; a tayar approved again keeps their rank.',
     ],
 
@@ -1436,6 +1436,288 @@ return [
         'request' => '- Path `tayar`: the tayar profile `id`.\n- Query `per_page` (optional, 1 to :max_per_page, default :per_page) and `page`.',
         'success' => '**200** with `data`: a list of changes, each with `id`, `from_rank` (`id`, `code`, `name`, `level`, or null for the starting rank), `to_rank` (the same fields), `source` (`auto`: the nightly job), `created_at`. Plus `meta` and `links` for pages.',
         'errors' => "- **404:** no approved tayar with this id.\n- **422:** `per_page` out of range.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.orders.estimate' => [
+        'what' => "Prices a trip before creating an order for a business, or before changing an order's route or category. Nothing is saved.",
+        'who' => 'Staff with `orders.manage` (ops, admin, super admin).',
+        'request' => "{$orderRouteFields}",
+        'success' => "**200** with `data`: the same price fields as the website's **Estimate price**, with `shipping_fee`.",
+        'errors' => "{$routeErrors}\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- Send the returned `shipping_fee` with **Create order** or **Update order**.',
+    ],
+
+    'api.v1.admin.orders.store' => [
+        'what' => 'Creates an order for an approved business (for example a phone order). The search for a tayar starts at once.',
+        'who' => 'Staff with `orders.manage` (ops, admin, super admin).',
+        'request' => "- `sender_id` (number, required): the business owner's user `id` (**Users › List users** with `account_type` = `business` and `business_profile_status` = `approved`).\n{$idempotencyKey}\n{$orderRouteFields}\n- `pickup_address`, `dropoff_address` (strings, required): up to 255 characters each.\n- `pickup_contact_phone` (string, optional): an Egyptian mobile number.\n- `receiver_name` (string, required) and `receiver_phone` (string, required, an Egyptian mobile number).\n- `details` (string, optional): up to 2000 characters.\n- `goods_value` (number, required): 0 to 1000000, up to 2 decimals.\n- `shipping_paid_by` (required): `sender` or `receiver`.\n- `shipping_fee` (required): the fee from **Estimate order price**.",
+        'success' => "**201** with `data`, the new order (`status` = `looking_for_tayar`): {$adminOrderDetailFields}. **200** with the first order when the `idempotency_key` was already used for this business.",
+        'errors' => "- **422:** `errors.sender_id`: no active business account with this id, or the business is not approved yet.\n- **422:** `errors.shipping_fee`: the price changed; estimate again and confirm the new price.\n{$routeErrors}\n- **422:** other field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- The first `status_history` row shows the staff member who created it. The business sees the order in its own list.\n- Follow the search with **List order offers**.",
+    ],
+
+    'api.v1.admin.orders.update' => [
+        'what' => 'Changes an order that is still looking for a tayar. Its open offers are withdrawn and the search (with its time limit) starts again.',
+        'who' => 'Staff with `orders.manage` (ops, admin, super admin).',
+        'request' => "- Path `order`: the order `id`.\n- Any of the **Create order** fields, except `sender_id` and `idempotency_key`. Send only what changes.\n- A point needs both its `lat` and `lng`.\n- A new `category_id` or point also needs `shipping_fee`, the new fee from **Estimate order price**.",
+        'success' => "**200** with `data`, the updated order: {$adminOrderDetailFields}. A `status_history` row shows who edited it and which fields (`note` = `Edited: …`; `from_status` equals `to_status`).",
+        'errors' => "{$orderNotFound}\n- **422:** `errors.status` = \"Only an order still looking for a tayar can be edited.\"\n- **422:** `errors.shipping_fee`: missing for a new route or category, or the price is different now.\n{$routeErrors}\n- **422:** other field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Show **Edit** only while `status` is `looking_for_tayar`. After a tayar accepts, cancel the order and create a new one.\n- When the shipping fee changes, the business gets an `order_price_changed` push with the old and new price. Other edits send nothing: tell the business yourself.\n- Sending the same values changes nothing and keeps the open offers.",
+    ],
+
+    'api.v1.admin.orders.destroy' => [
+        'what' => 'Deletes an order no tayar ever accepted, and withdraws its open offers. It disappears from every list, also for the business.',
+        'who' => 'Staff with `orders.manage` (ops, admin, super admin).',
+        'request' => '- Path `order`: the order `id`. No body.',
+        'success' => '**204** with no body. Go back to the list.',
+        'errors' => "{$orderNotFound}\n- **422:** `errors.order` = \"A tayar accepted this order, so it cannot be deleted. Cancel it instead if it was not picked up yet.\"\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Show **Delete** only when `tayar` is null. Prefer **Cancel order** for a real order: the business then still sees it.\n- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.order-reasons.index' => [
+        'what' => 'Lists the cancel and not-delivered reasons, active and inactive, by type in sort order.',
+        'who' => 'Staff with `order_reasons.view` (support, ops, admin, super admin).',
+        'request' => "- Query `type` (optional): `cancel` or `not_delivered`.\n- Query `is_active` (optional): `true` or `false`.\n- Query `search` (optional, up to 100 characters): part of the Arabic or English name.\n- Query `per_page` (optional, 1 to :max_per_page, default :per_page) and `page`.",
+        'success' => '**200** with `data`: a list of reasons, each with `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`. Plus `meta` and `links` for pages.',
+        'errors' => "- **422:** an invalid filter or `per_page` out of range.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Show **Delete** only when `orders_count` is 0; otherwise offer **Deactivate**.\n- The pickers in the **Cancel** and **Close as not delivered** dialogs keep using **Get cancel reasons** and **Get not-delivered reasons**.",
+    ],
+
+    'api.v1.admin.order-reasons.show' => [
+        'what' => 'Returns one reason with its name in both languages, to fill the edit form.',
+        'who' => 'Staff with `order_reasons.view` (support, ops, admin, super admin).',
+        'request' => '- Path `orderReason`: the reason `id`. No body.',
+        'success' => '**200** with `data`: `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`.',
+        'errors' => "- **404:** no reason with this id.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.order-reasons.store' => [
+        'what' => 'Creates a cancel or not-delivered reason.',
+        'who' => 'Staff with `order_reasons.manage` (admin, super admin).',
+        'request' => "- `type` (required): `cancel` or `not_delivered`. It never changes later.\n- {$bilingualName}.\n- `is_active` (boolean, optional): default `true`.\n- `sort_order` (number, optional): 0 to 65535. Left out, the reason goes to the end of its type.",
+        'success' => '**201** with `data`, the new reason: `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`.',
+        'errors' => "- **422:** field errors. A name another reason of the same type uses gets `errors[\"name.ar\"]` or `errors[\"name.en\"]`.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.order-reasons.update' => [
+        'what' => 'Updates a reason. Send only the fields that change.',
+        'who' => 'Staff with `order_reasons.manage` (admin, super admin).',
+        'request' => "- Path `orderReason`: the reason `id`.\n- Any of `name` (both `ar` and `en` when sent), `is_active`, `sort_order`.",
+        'success' => '**200** with `data`, the updated reason: `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`.',
+        'errors' => "- **404:** no reason with this id.\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- Renaming a reason also changes the name past orders show.',
+    ],
+
+    'api.v1.admin.order-reasons.activate' => [
+        'what' => 'Activates a reason, so people can pick it again.',
+        'who' => 'Staff with `order_reasons.manage` (admin, super admin).',
+        'request' => '- Path `orderReason`: the reason `id`. No body.',
+        'success' => '**200** with `data`, the reason (`is_active` = true): `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`.',
+        'errors' => "- **404:** no reason with this id.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.order-reasons.deactivate' => [
+        'what' => 'Deactivates a reason: nobody can pick it any more; past orders keep it.',
+        'who' => 'Staff with `order_reasons.manage` (admin, super admin).',
+        'request' => '- Path `orderReason`: the reason `id`. No body.',
+        'success' => '**200** with `data`, the reason (`is_active` = false): `id`, `type` (`cancel` | `not_delivered`, never changes), `name` (`ar` and `en`), `is_active`, `sort_order`, `orders_count` (how many orders use it), `created_at`, `updated_at`.',
+        'errors' => "- **404:** no reason with this id.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- Keep at least one active reason of each type: cancelling an order and closing it as not delivered need one.',
+    ],
+
+    'api.v1.admin.order-reasons.destroy' => [
+        'what' => 'Deletes a reason no order uses.',
+        'who' => 'Staff with `order_reasons.manage` (admin, super admin).',
+        'request' => '- Path `orderReason`: the reason `id`. No body.',
+        'success' => '**204** with no body. Remove the row.',
+        'errors' => "- **404:** no reason with this id.\n- **422:** `errors.order_reason` = \"This reason is used by orders, so it cannot be deleted. Deactivate it instead.\"\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.users.store' => [
+        'what' => 'Creates a business or tayar account. The user can log in at once with this phone and password.',
+        'who' => 'Staff with `users.manage` (admin, super admin).',
+        'request' => "- `name` (string, required): up to 255 characters.\n- {$phoneField}\n- `email` (string, optional).\n- `password` and `password_confirmation` (strings, required): 8 to 64 characters.\n- `register_as` (required): `business` or `tayar`. It decides the account type.\n- `locale` (optional): `ar` (default) or `en`.",
+        'success' => "**201** with `data`, the new user: {$customerFields}.",
+        'errors' => "- **422:** field errors, for example a phone or email that already belongs to an account.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- The phone counts as verified. Share the password privately and ask the user to change it.\n- Next: **Create business profile** or **Create tayar application** for this user.",
+    ],
+
+    'api.v1.admin.users.update' => [
+        'what' => "Updates a customer's name, phone, email or language. Send only the fields that change.",
+        'who' => 'Staff with `users.manage` (admin, super admin).',
+        'request' => "- Path `customer`: the user `id`.\n- Any of `name`, `phone`, `email` (null removes it), `locale` (`ar` | `en`).",
+        'success' => "**200** with `data`, the updated user: {$customerFields}.",
+        'errors' => "{$customerNotFound}\n- **422:** field errors, for example a phone or email another account uses.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- The user logs in with the new phone from then on, and it counts as verified: check it with the user first.\n- The account type and the password can't change here; the user resets the password with **Forgot password**.",
+    ],
+
+    'api.v1.admin.users.destroy' => [
+        'what' => 'Deletes an account that has no history, with its business profile, tayar application, documents and logins.',
+        'who' => 'Staff with `users.manage` (admin, super admin).',
+        'request' => '- Path `customer`: the user `id`. No body.',
+        'success' => '**204** with no body. Go back to the list.',
+        'errors' => "{$customerNotFound}\n- **422:** `errors.user` = \"This account has orders, wallet transactions or staff decisions, so it cannot be deleted. Block it instead.\" (also orders the user received, and deleted orders).\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- On 422, offer **Block user**.\n- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.users.national-id.store' => [
+        'what' => "Uploads or replaces a customer's national ID (front and back). It then waits for review.",
+        'who' => 'Staff with `users.manage` (admin, super admin).',
+        'request' => "- Path `customer`: the user `id`.\n- `national_id_front` and `national_id_back` (files, required, `multipart/form-data`): {$fileRule}.",
+        'success' => "**200** with `data`, the user (`national_id.status` = `pending`): {$customerFields}.",
+        'errors' => "{$customerNotFound}\n- **422:** a side is missing, too big or of the wrong type.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- A new upload clears the previous review, even an approval.',
+    ],
+
+    'api.v1.admin.users.business-profile.store' => [
+        'what' => 'Creates the business profile of a business account, with the documents, in one multipart request. It starts as `pending`: approve it as usual.',
+        'who' => 'Staff with `business_profiles.manage` (admin, super admin).',
+        'request' => "- Path `customer`: the user `id`.\n- The same `multipart/form-data` fields as the website's **Create business profile**: `business_type_id`, `business_name`, `national_id_front` and `national_id_back` (required); `description`, `avg_daily_orders`, `tax_registration_number`, `links`, `commercial_register` and `tax_card` (optional). Files: {$fileRule}.",
+        'success' => "**201** with `data`, the new profile: {$profileFields}, with the owner as `user` (`id`, `name`, `phone`).",
+        'errors' => "{$customerNotFound}\n- **422:** `errors.customer`: not a business account, or it already has a profile.\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.business-profiles.update' => [
+        'what' => 'Updates a business profile. Send only the fields that change (JSON, no files).',
+        'who' => 'Staff with `business_profiles.manage` (admin, super admin).',
+        'request' => "- Path `businessProfile`: the profile `id`.\n- Any of `business_type_id`, `business_name`, `description`, `avg_daily_orders`, `tax_registration_number`.\n- `links` (optional): when sent, it **replaces all** links.",
+        'success' => "**200** with `data`, the updated profile: {$profileFields}, with the owner as `user` (`id`, `name`, `phone`).",
+        'errors' => "- **404:** no profile with this id.\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again.',
+    ],
+
+    'api.v1.admin.business-profiles.documents.store' => [
+        'what' => 'Uploads or replaces one document of a business.',
+        'who' => 'Staff with `business_profiles.manage` (admin, super admin).',
+        'request' => "- Path `businessProfile`: the profile `id`.\n- Path `collection`: `national_id_front`, `national_id_back`, `commercial_register` or `tax_card`.\n- `file` (file, required, `multipart/form-data`): {$fileRule}.",
+        'success' => "**200** with `data`, the updated profile: {$profileFields}, with the owner as `user` (`id`, `name`, `phone`).",
+        'errors' => "- **404:** no profile with this id, or an unknown document name.\n- **422:** the file is missing, too big or of the wrong type.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again.',
+    ],
+
+    'api.v1.admin.business-profiles.destroy' => [
+        'what' => 'Deletes the profile of a business that never sent an order, with its links and documents. The account stays and can create a new profile.',
+        'who' => 'Staff with `business_profiles.manage` (admin, super admin).',
+        'request' => '- Path `businessProfile`: the profile `id`. No body.',
+        'success' => '**204** with no body. Go back to the list.',
+        'errors' => "- **404:** no profile with this id.\n- **422:** `errors.business_profile` = \"This business has orders or wallet transactions, so its profile cannot be deleted. Block the account instead.\"\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.users.tayar-profile.store' => [
+        'what' => 'Creates the tayar application of an account, with the documents and the vehicle, in one multipart request. It starts as `pending`: approve it as usual.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `customer`: the user `id`.\n- The same `multipart/form-data` fields as the app's **Apply to be a tayar**: `national_id_number`, `national_id_front`, `national_id_back`, `criminal_record`, `personal_photo` (required), `driving_license` (required when the vehicle type needs a licence).\n- The vehicle: `vehicle_type_id` (required), `plate_number` and `vehicle_license` (required when the type needs a licence), `model`, `color`, `year` (optional) and `vehicle_photos[]` (1 to 4 images, required).\n- Files: {$fileRule}. Photos: {$imageRule}.",
+        'success' => "**201** with `data`, the new application: {$tayarAdminDetailFields}.",
+        'errors' => "{$customerNotFound}\n- **422:** `errors.customer`: the account already has a tayar application.\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.tayar-applications.update' => [
+        'what' => "Changes a tayar's national ID number.",
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `tayarProfile`: the application `id` (also the tayar `id`).\n- `national_id_number` (string): 14 digits, not used by another application.",
+        'success' => "**200** with `data`, the application: {$tayarAdminDetailFields}.",
+        'errors' => "- **404:** no tayar application with this id.\n- **422:** `errors.national_id_number`.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again. An online tayar stays online.',
+    ],
+
+    'api.v1.admin.tayar-applications.documents.store' => [
+        'what' => 'Uploads or replaces one personal document of a tayar.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `tayarProfile`: the application `id`.\n- Path `collection`: `national_id_front`, `national_id_back`, `criminal_record`, `personal_photo` or `driving_license`.\n- `file` (file, required, `multipart/form-data`): {$fileRule}; `personal_photo` is {$imageRule}.",
+        'success' => "**200** with `data`, the application: {$tayarAdminDetailFields}.",
+        'errors' => "- **404:** no tayar application with this id, or an unknown document name.\n- **422:** the file is missing, too big or of the wrong type.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again.',
+    ],
+
+    'api.v1.admin.tayar-applications.destroy' => [
+        'what' => 'Deletes a tayar application with its vehicle, documents, reviews and work sessions. The account stays and can apply again.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => '- Path `tayarProfile`: the application `id`. No body.',
+        'success' => '**204** with no body. Go back to the list.',
+        'errors' => "- **404:** no tayar application with this id.\n- **422:** `errors.tayar_profile` = \"This tayar has orders, offers or wallet transactions, so the profile cannot be deleted. Block the account instead.\"\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- A tayar who was approved and got the signup bonus has a wallet transaction, so can only be blocked.\n- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.tayar-applications.vehicle.store' => [
+        'what' => 'Adds a vehicle to a tayar who has none (after a delete). The application waits for approval with it.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `tayarProfile`: the application `id`.\n- `multipart/form-data`: `vehicle_type_id` (required), `plate_number` and `vehicle_license` (required when the type needs a licence), `model`, `color`, `year` (optional) and `vehicle_photos[]` (1 to 4 images, required).",
+        'success' => "**201** with `data`, the application with the new `vehicle`: {$tayarAdminDetailFields}.",
+        'errors' => "- **404:** no tayar application with this id.\n- **422:** `errors.vehicle`: the tayar already has a vehicle (one per tayar for now).\n- **422:** `errors.driving_license`: the type needs a licence and the tayar has no driving licence uploaded.\n- **422:** other field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- Then **Approve tayar application**, so the tayar can go online.',
+    ],
+
+    'api.v1.admin.tayar-applications.vehicle.update' => [
+        'what' => "Updates a tayar's vehicle. Send only the fields that change.",
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `tayarProfile`: the application `id`.\n- Any of `vehicle_type_id`, `plate_number`, `model`, `color`, `year`.",
+        'success' => "**200** with `data`, the application with the updated `vehicle`: {$tayarAdminDetailFields}.",
+        'errors' => "- **404:** no tayar application with this id, or it has no vehicle.\n- **422:** field errors, for example a plate another vehicle uses, or a new type that needs licences not uploaded yet.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again. An online tayar stays online.',
+    ],
+
+    'api.v1.admin.tayar-applications.vehicle.documents.store' => [
+        'what' => 'Replaces the vehicle licence, or all the vehicle photos, of a tayar.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => "- Path `tayarProfile`: the application `id`.\n- Path `collection`: `vehicle_license` with `file`, or `vehicle_photos` with `files[]` (1 to 4 images, replacing all the current ones), as `multipart/form-data`.",
+        'success' => "**200** with `data`, the application: {$tayarAdminDetailFields}.",
+        'errors' => "- **404:** no tayar application with this id, or it has no vehicle.\n- **422:** a file is missing, too big or of the wrong type.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- An approved one stays approved (staff made the change); a rejected one goes back to `pending`, to be reviewed again.',
+    ],
+
+    'api.v1.admin.tayar-applications.vehicle.destroy' => [
+        'what' => 'Deletes a vehicle no order was offered to or delivered with. The tayar goes offline and the application goes back to `pending`.',
+        'who' => 'Staff with `tayars.manage` (admin, super admin).',
+        'request' => '- Path `tayarProfile`: the application `id`. No body.',
+        'success' => '**204** with no body. Show the **Add vehicle** form.',
+        'errors' => "- **404:** no tayar application with this id, or it has no vehicle.\n- **422:** `errors.vehicle` = \"Orders were offered to or delivered with this vehicle, so it cannot be deleted. Edit it instead.\"\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- The tayar can't work until a new vehicle is added and the application approved again.\n- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.tayar-ranks.store' => [
+        'what' => 'Creates a rank above the current top one. Tayars move at the next nightly run.',
+        'who' => 'Staff with `ranks.manage` (ops, admin, super admin).',
+        'request' => "- `code` (string, required): up to 32 lowercase letters, digits and `_`, starting with a letter. It never changes.\n- {$bilingualName}.\n- `min_delivered_orders_30d` (number, required) and `min_rating` (1 to 5, or null): at least what the current top rank needs.\n- `color` (required): `#RRGGBB`.",
+        'success' => "**201** with `data`, the new rank: {$tayarRankFields}.",
+        'errors' => "- **422:** field errors, for example a used `code` or name, or a threshold below the top rank's.\n- **422:** `errors.tayar_rank`: another rank was added at the same moment. Reload the list and try again.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- The apps show the new rank by its `name`, `level` and `color`; don't hard-code the list of codes.",
+    ],
+
+    'api.v1.admin.tayar-ranks.destroy' => [
+        'what' => 'Deletes a rank no tayar holds or ever held.',
+        'who' => 'Staff with `ranks.manage` (ops, admin, super admin).',
+        'request' => '- Path `tayarRank`: the rank `id`. No body.',
+        'success' => '**204** with no body. Remove the row.',
+        'errors' => "{$tayarRankNotFound}\n- **422:** `errors.tayar_rank`: a tayar holds or once held the rank, or it is the starting rank.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.admin.staff.show' => [
+        'what' => 'Returns one staff member, to fill the edit form.',
+        'who' => 'Staff with `staff.manage` (super admin only).',
+        'request' => '- Path `staff`: the staff member `id`. No body.',
+        'success' => "**200** with `data`: {$staffFields}.",
+        'errors' => "{$staffNotFound}\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.staff.update' => [
+        'what' => "Updates a staff member's name or phone. Send only the fields that change.",
+        'who' => 'Staff with `staff.manage` (super admin only).',
+        'request' => "- Path `staff`: the staff member `id`.\n- Any of `name` and `phone` (the new login phone; it counts as verified).",
+        'success' => "**200** with `data`, the staff member: {$staffFields}.",
+        'errors' => "{$staffNotFound}\n- **422:** field errors, for example a phone another account uses.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- The role has its own request: **Change staff role**.',
+    ],
+
+    'api.v1.admin.staff.destroy' => [
+        'what' => 'Deletes a staff member who never made a decision, changed an order or posted to a wallet.',
+        'who' => 'Staff with `staff.manage` (super admin only).',
+        'request' => '- Path `staff`: the staff member `id`. No body.',
+        'success' => '**204** with no body. Remove the row.',
+        'errors' => "{$staffNotFound}\n- **422:** `errors.user`: your own account, the last active super admin, or a staff member with history (block them instead, so the history still says who).\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Ask for confirmation first; a delete can't be undone.",
     ],
 
 ];

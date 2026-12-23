@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Client;
 
 use App\Domains\Accounts\Enums\StaffRole;
+use App\Domains\Tayars\Actions\DeleteTayarVehicleAction;
 use App\Domains\Tayars\Actions\GoOnlineAction;
 use App\Domains\Tayars\Events\TayarApplicationSubmitted;
 use App\Domains\Tayars\Models\TayarProfile;
@@ -304,5 +305,20 @@ class TayarApplicationTest extends TestCase
         $this->patchJson(route('api.v1.client.tayar-profile.vehicle.update'), ['vehicle_type_id' => VehicleType::factory()->create()->id])
             ->assertUnprocessable()
             ->assertJsonValidationErrors(['plate_number', 'driving_license', 'vehicle_license']);
+    }
+
+    public function test_the_application_shows_a_null_vehicle_after_staff_deleted_it(): void
+    {
+        $profile = TayarProfile::factory()->has(Vehicle::factory())->create();
+        Sanctum::actingAs($profile->user);
+        $this->getJson(route('api.v1.client.tayar-profile.show'))->assertOk()->assertJsonPath('data.vehicle.id', $profile->vehicle->id);
+
+        app(DeleteTayarVehicleAction::class)->handle($profile->vehicle);
+        Sanctum::actingAs(User::query()->findOrFail($profile->user_id));
+
+        $response = $this->getJson(route('api.v1.client.tayar-profile.show'))->assertOk()->assertJsonPath('data.id', $profile->id);
+
+        $this->assertArrayHasKey('vehicle', $response->json('data'));
+        $this->assertNull($response->json('data.vehicle'));
     }
 }

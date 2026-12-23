@@ -8,6 +8,7 @@ use App\Domains\Tayars\Models\TayarProfile;
 use App\Domains\Tayars\Models\Vehicle;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,7 @@ class SubmitTayarApplicationAction
      *
      * @throws AuthorizationException when the user already applied (also for a double submit)
      * @throws ValidationException when a parallel application took the national ID number or the plate number
+     * @throws ModelNotFoundException when the application or its vehicle was deleted during the upload; the application and the files are removed
      * @throws Throwable when a document cannot be stored; the application and the files already stored are removed
      */
     public function handle(User $user, string $nationalIdNumber, array $vehicleAttributes, array $documents, array $vehicleDocuments): TayarProfile
@@ -50,20 +52,29 @@ class SubmitTayarApplicationAction
         }
 
         // Files are never written inside a DB transaction: a rollback can't remove them.
+        $media = [];
+
         try {
             foreach ($documents as $collection => $file) {
-                $profile->addMedia($file)->toMediaCollection($collection);
+                $media[] = $profile->addDocument($file, $collection);
             }
 
             if (($vehicleDocuments['vehicle_license'] ?? null) !== null) {
-                $vehicle->addMedia($vehicleDocuments['vehicle_license'])->toMediaCollection(VehicleDocument::VehicleLicense->value);
+                $media[] = $vehicle->addDocument($vehicleDocuments['vehicle_license'], VehicleDocument::VehicleLicense->value);
             }
 
             foreach ($vehicleDocuments['vehicle_photos'] as $photo) {
-                $vehicle->addMedia($photo)->toMediaCollection(VehicleDocument::VehiclePhotos->value);
+                $media[] = $vehicle->addDocument($photo, VehicleDocument::VehiclePhotos->value);
             }
+
+            // Waits for a delete running at the same moment.
+            DB::transaction(function () use ($profile, $vehicle): void {
+                TayarProfile::query()->lockForUpdate()->findOrFail($profile->id);
+                Vehicle::query()->lockForUpdate()->findOrFail($vehicle->id);
+            });
         } catch (Throwable $exception) {
-            // Deleting the models also deletes the media already stored for them.
+            // One by one first: after a delete by staff the media rows are gone, but a late file may not be.
+            collect($media)->each->delete();
             $vehicle->delete();
             $profile->delete();
 

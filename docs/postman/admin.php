@@ -16,7 +16,7 @@ return [
 
         - **Login:** Sanctum session cookie, like the website: **Get CSRF cookie**, then **Log in**.
         - **Postman setup:** open **Cookies › Domains Allowlist** and add the host of `{{appUrl}}` (for example `localhost`). Otherwise this folder's script can't read the `XSRF-TOKEN` cookie and requests answer **419**.
-        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`.
+        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `business_profiles.manage`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.manage`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `tayars.manage`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`, `orders.view`, `orders.manage`, `order_reasons.view`, `order_reasons.manage`, `wallets.view`, `wallets.settle`, `wallets.adjust`, `ratings.view`, `ratings.moderate`, `ranks.view`, `ranks.manage`.
         - **Roles:** `super_admin` (everything, and the only role with `staff.manage`); `admin` (everything except `staff.manage`); `ops` (view business types, vehicle types, categories, modes, areas, pricing rules and users, block users, and review business profiles, national IDs and tayar applications); `support` (view only: business profiles, national IDs, business types, vehicle types, categories, modes, areas, pricing rules, users and tayars).
         - Build the menu and buttons from `permissions` in **Get my account** only: hide what the user can't do. A super admin gets every permission in the list. `roles` is for display (for example the role badge in the top bar), never for access checks.
         MD,
@@ -56,6 +56,7 @@ return [
                 3. **Approve** → **Approve business profile**.
                 4. **Reject** opens a dialog with a required reason → **Reject business profile**.
                 5. After either, go back to the queue; the profile leaves the Pending tab.
+                6. With `business_profiles.manage`: **Add profile** on a business user's details page → **Create business profile**; **Edit** and the document buttons on the details page → **Update business profile** and **Upload business document**; **Delete** → **Delete business profile** (only a business that never sent an order).
                 MD,
             'requests' => [
                 [
@@ -77,6 +78,27 @@ return [
                     'route' => 'api.v1.admin.business-profiles.reject',
                     'name' => 'Reject business profile',
                     'screen' => '**Review details** page, when the staff member confirms the **Reject** dialog with a reason.',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.business-profile.store',
+                    'name' => 'Create business profile',
+                    'screen' => '**User details** page, **Add business profile** form, when the staff member clicks **Save**.',
+                    'next' => 'Open the new profile to approve it.',
+                ],
+                [
+                    'route' => 'api.v1.admin.business-profiles.update',
+                    'name' => 'Update business profile',
+                    'screen' => '**Edit business profile** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.business-profiles.documents.store',
+                    'name' => 'Upload business document',
+                    'screen' => '**Review details** page, when the staff member picks a new file for a document.',
+                ],
+                [
+                    'route' => 'api.v1.admin.business-profiles.destroy',
+                    'name' => 'Delete business profile',
+                    'screen' => '**Review details** page, when the staff member confirms the **Delete** dialog.',
                 ],
             ],
         ],
@@ -120,6 +142,7 @@ return [
                 2. Clicking a row opens the **User details** page → **Get user**: account data, the national ID images and the business profile with its links and documents.
                 3. **Block** opens a dialog with a required reason → **Block user**. **Unblock** (on a blocked user) → **Unblock user**.
                 4. Staff accounts never show here: manage them under **Staff**.
+                5. With `users.manage`: **Add user** → **Create user**; **Edit** → **Update user**; **Upload national ID** → **Upload national ID**; **Delete** → **Delete user** (only an account without orders or wallet transactions; otherwise offer **Block**).
                 MD,
             'requests' => [
                 [
@@ -142,6 +165,28 @@ return [
                     'route' => 'api.v1.admin.users.unblock',
                     'name' => 'Unblock user',
                     'screen' => '**User details** page, when the staff member clicks **Unblock** (confirm first).',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.store',
+                    'name' => 'Create user',
+                    'screen' => '**Add user** form, when the staff member clicks **Save**.',
+                    'next' => 'Open the new user to add the business profile or the tayar application.',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.update',
+                    'name' => 'Update user',
+                    'screen' => '**Edit user** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.national-id.store',
+                    'name' => 'Upload national ID',
+                    'screen' => '**User details** page, when the staff member uploads both sides of the national ID.',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.destroy',
+                    'name' => 'Delete user',
+                    'screen' => '**User details** page, when the staff member confirms the **Delete** dialog.',
+                    'next' => 'Go back to the list. On 422, show the message and a **Block** button.',
                 ],
             ],
         ],
@@ -209,6 +254,7 @@ return [
                 3. **Change role** on a row opens a role picker → **Change staff role**.
                 4. **Block** opens a dialog with a required reason → **Block staff member**. **Unblock** → **Unblock staff member**.
                 5. Hide **Change role** and **Block** on the logged-in user's own row. The last active super admin can't be blocked or demoted.
+                6. **Edit** → **Get staff member**, then **Save** → **Update staff member** (name and phone). **Delete** → **Delete staff member** (only someone with no history; hide it on the logged-in user's own row).
                 MD,
             'requests' => [
                 [
@@ -237,6 +283,22 @@ return [
                     'name' => 'Unblock staff member',
                     'screen' => '**Staff** page, when the super admin clicks **Unblock** on a blocked row (confirm first).',
                 ],
+                [
+                    'route' => 'api.v1.admin.staff.show',
+                    'name' => 'Get staff member',
+                    'screen' => '**Edit staff** form, on open.',
+                ],
+                [
+                    'route' => 'api.v1.admin.staff.update',
+                    'name' => 'Update staff member',
+                    'screen' => '**Edit staff** form, when the super admin clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.staff.destroy',
+                    'name' => 'Delete staff member',
+                    'screen' => '**Staff** page, when the super admin confirms the **Delete** dialog.',
+                    'next' => 'Remove the row. On 422, show the message and a **Block** button.',
+                ],
             ],
         ],
 
@@ -250,6 +312,7 @@ return [
                 3. **Approve** → **Approve tayar application**. The vehicle is approved with it.
                 4. **Reject** opens a dialog with a required reason → **Reject tayar application**. The applicant can fix the application :tayar_reapply_hours hours later.
                 5. After either, go back to the list; the application leaves the Pending tab.
+                6. With `tayars.manage` (also for approved tayars, on the **Tayar details** page: the ids are the same): create an application for a user, edit the national ID number, the documents and the vehicle, delete the vehicle and add another, and delete the application (only a tayar without offers, orders or wallet transactions).
                 MD,
             'requests' => [
                 [
@@ -271,6 +334,48 @@ return [
                     'route' => 'api.v1.admin.tayar-applications.reject',
                     'name' => 'Reject tayar application',
                     'screen' => '**Review details** page, when the staff member confirms the **Reject** dialog with a reason.',
+                ],
+                [
+                    'route' => 'api.v1.admin.users.tayar-profile.store',
+                    'name' => 'Create tayar application',
+                    'screen' => '**User details** page, **Add tayar application** form, when the staff member clicks **Save**.',
+                    'next' => 'Open the new application to approve it.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.update',
+                    'name' => 'Update tayar application',
+                    'screen' => '**Edit tayar** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.documents.store',
+                    'name' => 'Upload tayar document',
+                    'screen' => '**Review details** or **Tayar details** page, when the staff member picks a new file for a document.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.destroy',
+                    'name' => 'Delete tayar application',
+                    'screen' => '**Review details** page, when the staff member confirms the **Delete** dialog.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.vehicle.store',
+                    'name' => 'Add vehicle',
+                    'screen' => '**Add vehicle** form (only when `vehicle` is null), when the staff member clicks **Save**.',
+                    'next' => 'Approve the application again.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.vehicle.update',
+                    'name' => 'Update vehicle',
+                    'screen' => '**Edit vehicle** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.vehicle.documents.store',
+                    'name' => 'Upload vehicle document',
+                    'screen' => '**Review details** or **Tayar details** page, when the staff member picks a new licence or new photos.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-applications.vehicle.destroy',
+                    'name' => 'Delete vehicle',
+                    'screen' => '**Review details** or **Tayar details** page, when the staff member confirms the **Delete** dialog.',
                 ],
             ],
         ],
@@ -609,6 +714,8 @@ return [
                 6. **Resend receiver codes** button (picked up or on the way; `orders.manage`), for a receiver who lost the SMS or hit the lock-out (`receiver_codes.locked`). Staff never see the codes.
                 7. The status history shows where the tayar was for each step (`lat`, `lng`), and the pickup photos. `whatsapp_sent_at` shows when the receiver's WhatsApp tracking message (the order code and a **Track** button, never the codes) went out. Delivery does not check payment yet; receivers get codes only once a real SMS provider is configured, and the WhatsApp message only once the WhatsApp account is.
                 8. A delivered order shows both sides' `ratings` (moderate them under **Ratings**).
+                9. **New order** (`orders.manage`), for a business that phones in: pick the business, the category and the points → **Estimate order price**, then **Save** → **Create order**. The search for a tayar starts at once.
+                10. **Edit** (only while `status` is `looking_for_tayar`) → **Update order**; a new route or category needs **Estimate order price** first. **Delete** (only when no tayar ever accepted) → **Delete order**.
                 MD,
             'requests' => [
                 [
@@ -654,6 +761,28 @@ return [
                     'name' => 'Cancel order',
                     'screen' => '**Order details** page, when the staff member confirms the **Cancel** dialog.',
                     'next' => 'Show the returned order: `status` = `cancelled` and the new history row.',
+                ],
+                [
+                    'route' => 'api.v1.admin.orders.estimate',
+                    'name' => 'Estimate order price',
+                    'screen' => '**New order** and **Edit order** forms, when the category or a point changes.',
+                    'next' => 'Show the fee and send it with the order.',
+                ],
+                [
+                    'route' => 'api.v1.admin.orders.store',
+                    'name' => 'Create order',
+                    'screen' => '**New order** form, when the staff member clicks **Save**.',
+                    'next' => 'Open the order details and follow the **Offers** tab.',
+                ],
+                [
+                    'route' => 'api.v1.admin.orders.update',
+                    'name' => 'Update order',
+                    'screen' => '**Edit order** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.orders.destroy',
+                    'name' => 'Delete order',
+                    'screen' => '**Order details** page, when the staff member confirms the **Delete** dialog.',
                 ],
             ],
         ],
@@ -797,11 +926,12 @@ return [
         [
             'name' => '19. Tayar ranks',
             'description' => <<<'MD'
-                The four tayar ranks (متدرب Trainee, طيار Tayar, كابتن Captain, كابتن أول Senior Captain). Needs `ranks.view` to see, `ranks.manage` to edit:
+                The tayar ranks, at first four (متدرب Trainee, طيار Tayar, كابتن Captain, كابتن أول Senior Captain). Needs `ranks.view` to see, `ranks.manage` to edit:
 
                 1. **Tayar ranks** page → **List tayar ranks**: the ladder, lowest first, with each rank's needs over the last :rank_window_days days and how many tayars hold it.
-                2. **Edit** → **Get tayar rank**, then **Save** → **Update tayar rank**: the Arabic and English names, the delivered orders and average rating needed, and the colour. Ranks can't be added or deleted, and the code and level never change.
+                2. **Edit** → **Get tayar rank**, then **Save** → **Update tayar rank**: the Arabic and English names, the delivered orders and average rating needed, and the colour. The code and level never change.
                 3. Ranks are recalculated every night (03:00 Cairo time by default): up that night, down after :rank_grace_days Cairo calendar days below. Edits apply from the next run. Each threshold must stay between the levels below and above (save from the top rank down when raising several). Ranks bring no money or offer changes yet.
+                4. **Add** → **Create tayar rank**: always above the current top rank. **Delete** → **Delete tayar rank**: only a rank nobody holds or ever held, never the starting one.
                 MD,
             'requests' => [
                 [
@@ -819,6 +949,68 @@ return [
                     'name' => 'Update tayar rank',
                     'screen' => '**Edit tayar rank** form, when the staff member clicks **Save**.',
                     'next' => 'Close the form and update the row.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-ranks.store',
+                    'name' => 'Create tayar rank',
+                    'screen' => '**Add tayar rank** form, when the staff member clicks **Save**.',
+                    'next' => 'Reload the list.',
+                ],
+                [
+                    'route' => 'api.v1.admin.tayar-ranks.destroy',
+                    'name' => 'Delete tayar rank',
+                    'screen' => '**Tayar ranks** page, when the staff member confirms the **Delete** dialog.',
+                ],
+            ],
+        ],
+
+        [
+            'name' => '20. Order reasons',
+            'description' => <<<'MD'
+                The reasons people pick when they cancel an order or close it as not delivered. Needs `order_reasons.view` to see, `order_reasons.manage` to change:
+
+                1. **Order reasons** page with tabs **Cancel** and **Not delivered** (`type`) → **List order reasons**, in sort order.
+                2. **Add** → **Create order reason**. **Edit** → **Get order reason**, then **Save** → **Update order reason**.
+                3. **Activate** / **Deactivate** on a row. Keep at least one active reason of each type.
+                4. **Delete** (only when `orders_count` is 0) → **Delete order reason**; a reason in use shows the "deactivate it instead" message.
+                MD,
+            'requests' => [
+                [
+                    'route' => 'api.v1.admin.order-reasons.index',
+                    'name' => 'List order reasons',
+                    'screen' => '**Order reasons** page, on open, on tab change, on search and on page change.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.show',
+                    'name' => 'Get order reason',
+                    'screen' => '**Edit order reason** form, on open.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.store',
+                    'name' => 'Create order reason',
+                    'screen' => '**Add order reason** form, when the staff member clicks **Save**.',
+                    'next' => 'Close the form and reload the list.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.update',
+                    'name' => 'Update order reason',
+                    'screen' => '**Edit order reason** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.activate',
+                    'name' => 'Activate order reason',
+                    'screen' => '**Order reasons** page, when the staff member clicks **Activate** on a row.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.deactivate',
+                    'name' => 'Deactivate order reason',
+                    'screen' => '**Order reasons** page, when the staff member clicks **Deactivate** on a row.',
+                ],
+                [
+                    'route' => 'api.v1.admin.order-reasons.destroy',
+                    'name' => 'Delete order reason',
+                    'screen' => '**Order reasons** page, when the staff member confirms the **Delete** dialog.',
+                    'next' => 'Remove the row. On 422, show the message and a **Deactivate** button.',
                 ],
             ],
         ],

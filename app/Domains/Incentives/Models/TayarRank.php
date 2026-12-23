@@ -18,8 +18,8 @@ use Illuminate\Support\Facades\Cache;
 use Spatie\Translatable\HasTranslations;
 
 /**
- * A tayar rank and what it needs over the last tayari.ranks.window_days. The code and level never change; staff edit
- * the name, the thresholds and the colour. The lowest level is every approved tayar's starting rank.
+ * A tayar rank and what it needs over the last tayari.ranks.window_days. The code and level never change; staff add
+ * ranks at the top, edit the name, the thresholds and the colour, and delete ranks nobody ever held. The lowest level is every approved tayar's starting rank.
  */
 #[Fillable(['name', 'min_delivered_orders_30d', 'min_rating', 'color'])]
 #[UseFactory(TayarRankFactory::class)]
@@ -29,6 +29,11 @@ class TayarRank extends Model
     use HasFactory, HasTranslatedNameSearch, HasTranslations;
 
     private const string LADDER_CACHE_KEY = 'incentives:tayar-ranks:ladder';
+
+    /**
+     * A request that read the old ranks may cache them just after a change cleared the ladder; this ends that.
+     */
+    private const int LADDER_CACHE_SECONDS = 3600;
 
     /**
      * @var list<string>
@@ -67,7 +72,7 @@ class TayarRank extends Model
     public static function ladder(): Collection
     {
         /** @var list<array<string, mixed>> $rows */
-        $rows = Cache::rememberForever(self::LADDER_CACHE_KEY, fn (): array => self::query()
+        $rows = Cache::remember(self::LADDER_CACHE_KEY, self::LADDER_CACHE_SECONDS, fn (): array => self::query()
             ->orderBy('level')
             ->get()
             ->map(fn (self $rank): array => $rank->getAttributes())
@@ -104,6 +109,14 @@ class TayarRank extends Model
         }
 
         return $ratingAvg !== null && BigDecimal::of($ratingAvg)->isGreaterThanOrEqualTo((string) $this->min_rating);
+    }
+
+    /**
+     * Whether a threshold with this value is lower than this rank's; no rating needed counts as 0.
+     */
+    public function needsMoreThan(string $threshold, int|float|string|null $value): bool
+    {
+        return BigDecimal::of((string) ($value ?? '0'))->isLessThan((string) ($this->getAttribute($threshold) ?? '0'));
     }
 
     /**

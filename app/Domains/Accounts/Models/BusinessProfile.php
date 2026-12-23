@@ -4,6 +4,7 @@ namespace App\Domains\Accounts\Models;
 
 use App\Domains\Accounts\Enums\DocumentCollection;
 use App\Domains\Accounts\Enums\VerificationStatus;
+use App\Models\Concerns\OwnsDocuments;
 use App\Models\User;
 use Database\Factories\BusinessProfileFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -20,7 +21,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class BusinessProfile extends Model implements HasMedia
 {
     /** @use HasFactory<BusinessProfileFactory> */
-    use HasFactory, InteractsWithMedia;
+    use HasFactory, InteractsWithMedia, OwnsDocuments;
 
     /**
      * Changing one of these sends an approved or rejected profile back to review.
@@ -95,6 +96,11 @@ class BusinessProfile extends Model implements HasMedia
     public function isPending(): bool
     {
         return $this->verification_status === VerificationStatus::Pending;
+    }
+
+    public function isApproved(): bool
+    {
+        return $this->verification_status === VerificationStatus::Approved;
     }
 
     /**

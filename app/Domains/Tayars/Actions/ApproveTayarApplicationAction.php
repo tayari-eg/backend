@@ -29,7 +29,7 @@ class ApproveTayarApplicationAction
      * posts the signup bonus in the same transaction (a tayar sent back to review and approved again gets none); its
      * wallets are created before the transaction opens. A tayar without a rank gets the lowest one.
      *
-     * @throws ValidationException when the application is not pending
+     * @throws ValidationException when the application is not pending, or has no vehicle (errors.vehicle)
      */
     public function handle(TayarProfile $profile, User $reviewer): TayarProfile
     {
@@ -40,6 +40,10 @@ class ApproveTayarApplicationAction
 
             if (! $profile->isPending()) {
                 throw ValidationException::withMessages(['status' => __('tayars.not_pending')]);
+            }
+
+            if (! $profile->vehicles()->exists()) {
+                throw ValidationException::withMessages(['vehicle' => __('tayars.approval_needs_vehicle')]);
             }
 
             $isFirstApproval = ! $profile->reviews()->where('decision', ReviewDecision::Approved)->exists();

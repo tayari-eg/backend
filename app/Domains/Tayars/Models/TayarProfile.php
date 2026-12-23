@@ -11,6 +11,7 @@ use App\Domains\Tayars\Data\BoundingBox;
 use App\Domains\Tayars\Enums\TayarDocument;
 use App\Domains\Tayars\Enums\TayarStatus;
 use App\Domains\Tayars\Enums\VehicleStatus;
+use App\Models\Concerns\OwnsDocuments;
 use App\Models\User;
 use Carbon\CarbonInterface;
 use Database\Factories\TayarProfileFactory;
@@ -32,7 +33,7 @@ use Spatie\MediaLibrary\InteractsWithMedia;
 class TayarProfile extends Model implements HasMedia
 {
     /** @use HasFactory<TayarProfileFactory> */
-    use HasFactory, InteractsWithMedia;
+    use HasFactory, InteractsWithMedia, OwnsDocuments;
 
     private const int EARTH_RADIUS_KM = 6371;
 

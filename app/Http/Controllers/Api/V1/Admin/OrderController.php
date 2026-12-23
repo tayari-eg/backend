@@ -4,16 +4,24 @@ namespace App\Http\Controllers\Api\V1\Admin;
 
 use App\Domains\Orders\Actions\CancelOrderAction;
 use App\Domains\Orders\Actions\CloseUndeliveredOrderAction;
+use App\Domains\Orders\Actions\CreateOrderAction;
+use App\Domains\Orders\Actions\DeleteOrderAction;
 use App\Domains\Orders\Actions\ResendReceiverCodesAction;
+use App\Domains\Orders\Actions\UpdateOrderAction;
 use App\Domains\Orders\Models\Order;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Admin\CancelOrderRequest;
 use App\Http\Requests\Api\V1\Admin\ListOrdersRequest;
 use App\Http\Requests\Api\V1\Admin\MarkNotDeliveredRequest;
+use App\Http\Requests\Api\V1\Admin\StoreOrderRequest;
+use App\Http\Requests\Api\V1\Admin\UpdateOrderRequest;
 use App\Http\Resources\Api\V1\Admin\OrderResource;
 use App\Models\User;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 use Illuminate\Http\Response;
+use Symfony\Component\HttpFoundation\Response as HttpStatus;
 
 class OrderController extends Controller
 {
@@ -62,6 +70,40 @@ class OrderController extends Controller
     public function show(Order $order): OrderResource
     {
         return OrderResource::make($order->load(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Create an order for an approved business at the shipping fee from Estimate order price; the search for a tayar
+     * starts at once. Sending the same idempotency_key again returns the order already created (200).
+     */
+    public function store(StoreOrderRequest $request, CreateOrderAction $createOrder): JsonResponse
+    {
+        $order = $createOrder->handle($request->sender(), $request->orderAttributes(), $request->user());
+
+        return OrderResource::make($order->load(self::DETAIL_RELATIONS))
+            ->response()
+            ->setStatusCode($order->wasRecentlyCreated ? HttpStatus::HTTP_CREATED : HttpStatus::HTTP_OK);
+    }
+
+    /**
+     * Change an order no tayar accepted yet; send only the fields that change. Its open offers are withdrawn and the
+     * search starts again.
+     */
+    public function update(UpdateOrderRequest $request, Order $order, UpdateOrderAction $updateOrder): OrderResource
+    {
+        $order = $updateOrder->handle($order, $request->changedAttributes(), $request->user());
+
+        return OrderResource::make($order->load(self::DETAIL_RELATIONS));
+    }
+
+    /**
+     * Delete an order no tayar ever accepted.
+     */
+    public function destroy(Request $request, Order $order, DeleteOrderAction $deleteOrder): Response
+    {
+        $deleteOrder->handle($order, $request->user());
+
+        return response()->noContent();
     }
 
     /**

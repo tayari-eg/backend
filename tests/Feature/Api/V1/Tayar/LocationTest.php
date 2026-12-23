@@ -12,7 +12,7 @@ class LocationTest extends TestCase
 {
     use RefreshDatabase;
 
-    private function onlineTayar(): TayarProfile
+    private function actingAsOnlineTayar(): TayarProfile
     {
         $profile = app(GoOnlineAction::class)->handle(TayarProfile::factory()->approved()->create(), 30.0444, 31.2357, $this->zoneWorkSessionSettings());
         Sanctum::actingAs($profile->user);
@@ -22,7 +22,7 @@ class LocationTest extends TestCase
 
     public function test_an_online_tayar_sends_the_position(): void
     {
-        $profile = $this->onlineTayar();
+        $profile = $this->actingAsOnlineTayar();
         $this->travel(10)->seconds();
 
         $this->postJson(route('api.v1.tayar.location'), ['lat' => 30.0609123, 'lng' => 31.2197456])->assertNoContent();
@@ -35,7 +35,7 @@ class LocationTest extends TestCase
 
     public function test_only_lat_and_lng_are_taken(): void
     {
-        $this->onlineTayar();
+        $this->actingAsOnlineTayar();
 
         $this->postJson(route('api.v1.tayar.location'), ['lat' => 'north'])
             ->assertUnprocessable()
@@ -54,7 +54,7 @@ class LocationTest extends TestCase
     public function test_location_updates_have_their_own_rate_limit(): void
     {
         config(['tayari.tayars.location_updates_per_minute' => 2]);
-        $this->onlineTayar();
+        $this->actingAsOnlineTayar();
 
         $this->postJson(route('api.v1.tayar.location'), ['lat' => 30.0444, 'lng' => 31.2357])->assertNoContent();
         $this->postJson(route('api.v1.tayar.location'), ['lat' => 30.0444, 'lng' => 31.2357])->assertNoContent();

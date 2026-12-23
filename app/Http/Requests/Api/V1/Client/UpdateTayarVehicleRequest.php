@@ -4,6 +4,7 @@ namespace App\Http\Requests\Api\V1\Client;
 
 use App\Domains\Tayars\Enums\TayarDocument;
 use App\Domains\Tayars\Enums\VehicleDocument;
+use App\Domains\Tayars\Models\TayarProfile;
 use App\Http\Requests\Concerns\ValidatesTayarApplication;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -28,7 +29,7 @@ class UpdateTayarVehicleRequest extends FormRequest
     {
         return [
             'vehicle_type_id' => ['sometimes', ...$this->vehicleTypeRules()],
-            'plate_number' => ['sometimes', ...$this->plateNumberRules($this->user()->tayarProfile?->vehicle?->id)],
+            'plate_number' => ['sometimes', ...$this->plateNumberRules($this->tayarProfile()?->vehicle?->id)],
             ...collect($this->vehicleDetailRules())->map(fn (array $rules): array => ['sometimes', ...$rules])->all(),
         ];
     }
@@ -45,7 +46,7 @@ class UpdateTayarVehicleRequest extends FormRequest
                 return;
             }
 
-            $profile = $this->user()->tayarProfile;
+            $profile = $this->tayarProfile();
             $vehicle = $profile->vehicle;
             $vehicleTypeId = $this->input('vehicle_type_id', $vehicle->vehicle_type_id);
 
@@ -78,5 +79,10 @@ class UpdateTayarVehicleRequest extends FormRequest
     public function vehicleAttributes(): array
     {
         return $this->safe()->only(['vehicle_type_id', 'plate_number', 'model', 'color', 'year']);
+    }
+
+    protected function tayarProfile(): ?TayarProfile
+    {
+        return $this->user()->tayarProfile;
     }
 }

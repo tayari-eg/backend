@@ -17,6 +17,7 @@ use App\Domains\Accounts\Models\UserDevice;
 use App\Domains\Tayars\Enums\TayarStatus;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Models\Concerns\EscapesLikeValues;
+use App\Models\Concerns\OwnsDocuments;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -38,7 +39,7 @@ use Spatie\Permission\Traits\HasRoles;
 class User extends Authenticatable implements HasMedia
 {
     /** @use HasFactory<UserFactory> */
-    use EscapesLikeValues, HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable;
+    use EscapesLikeValues, HasApiTokens, HasFactory, HasRoles, InteractsWithMedia, Notifiable, OwnsDocuments;
 
     /**
      * Guard used by spatie/laravel-permission, so roles resolve the same
