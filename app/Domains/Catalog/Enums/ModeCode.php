@@ -27,6 +27,17 @@ enum ModeCode: string
     }
 
     /**
+     * The work session modes that may take an order priced in this mode: zone and area are both local work, so either
+     * takes the other's orders.
+     *
+     * @return list<self>
+     */
+    public function servedBy(): array
+    {
+        return $this === self::LongDistance ? [self::LongDistance] : [self::Zone, self::Area];
+    }
+
+    /**
      * How many accepted orders a tayar working in this mode may hold at once; a long-distance tayar carries several.
      */
     public function maxActiveOrders(): int

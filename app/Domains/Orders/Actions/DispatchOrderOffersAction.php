@@ -39,9 +39,10 @@ class DispatchOrderOffersAction
      * when nobody is eligible. Does nothing for an order that is no longer looking for a tayar. Returns the new offers.
      *
      * Eligible: online, approved, active account, not the sender, never rejected this order, in a current work session
-     * in the order's mode that fits it (zone: both points within the radius of the tayar; area: both points in the
-     * area; long distance: the drop-off near the destination), an approved active vehicle that can carry food for food
-     * orders, and fewer accepted orders than the mode allows.
+     * that fits it, an approved active vehicle that can carry food for food orders, and fewer accepted orders than the
+     * mode allows. Zone and area orders go to tayars in either mode, checked by the tayar's own mode (zone: both points
+     * within the radius of the tayar; area: both points in the area); long distance orders only to long distance tayars
+     * (the drop-off near the destination).
      *
      * @return list<OrderOffer>
      */
@@ -122,8 +123,8 @@ class DispatchOrderOffersAction
                 ->where('status', OfferStatus::Rejected))
             ->whereHas('currentWorkSession', fn (Builder $sessions) => $sessions
                 ->whereNull('ended_at')
-                ->where('mode_id', $order->mode_id))
-            ->with(['currentWorkSession.area', 'currentWorkSession.vehicle.vehicleType'])
+                ->whereHas('mode', fn (Builder $modes) => $modes->whereIn('code', $order->mode->code->servedBy())))
+            ->with(['currentWorkSession.mode', 'currentWorkSession.area', 'currentWorkSession.vehicle.vehicleType'])
             ->limit(self::CANDIDATE_LIMIT)
             ->get();
 
@@ -150,7 +151,7 @@ class DispatchOrderOffersAction
         $pickup = new GeoPoint((string) $order->pickup_lat, (string) $order->pickup_lng);
         $dropoff = new GeoPoint((string) $order->dropoff_lat, (string) $order->dropoff_lng);
 
-        return match ($order->mode->code) {
+        return match ($session->mode->code) {
             ModeCode::Zone => $session->radius_km !== null
                 && self::within(new GeoPoint((string) $profile->current_lat, (string) $profile->current_lng), [$pickup, $dropoff], (string) $session->radius_km),
             ModeCode::Area => $session->area !== null

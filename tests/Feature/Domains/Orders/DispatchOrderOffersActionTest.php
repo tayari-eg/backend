@@ -121,7 +121,7 @@ class DispatchOrderOffersActionTest extends TestCase
         $eligible = $this->tayarAt('1');
 
         TayarProfile::factory()->approved()->create(['current_lat' => self::AT_KM['0.1'][0], 'current_lng' => self::AT_KM['0.1'][1]]);
-        $this->tayarAt('0.1', new WorkSessionSettings(Mode::factory()->area()->create(), Area::factory()->create(['center_lat' => '30.0450000', 'center_lng' => '31.2400000', 'radius_km' => '5.00'])));
+        $this->tayarAt('0.1', new WorkSessionSettings(Mode::factory()->area()->create(), Area::factory()->create(['center_lat' => '30.0450000', 'center_lng' => '31.2400000', 'radius_km' => '1.00'])));
         $this->tayarAt('0.1', $this->zoneWorkSessionSettings('2'));
         $cannotCarryFood = $this->tayarAt('0.1');
         VehicleType::query()->whereKey($this->vehicleOf($cannotCarryFood)->vehicle_type_id)->update(['can_carry_food' => false]);
@@ -173,6 +173,46 @@ class DispatchOrderOffersActionTest extends TestCase
         $this->dispatch($order);
 
         $this->assertSame([$inside->user_id], $this->offeredTayarIds($order));
+    }
+
+    public function test_an_area_order_also_goes_to_zone_tayars_whose_radius_holds_both_points(): void
+    {
+        $order = Order::factory()->create(['mode_id' => Mode::factory()->area()->create()->id]);
+        $holdsBoth = $this->tayarAt('1', $this->zoneWorkSessionSettings('5'));
+        $this->tayarAt('0.1', $this->zoneWorkSessionSettings('1'));
+
+        $this->dispatch($order);
+
+        $this->assertSame([$holdsBoth->user_id], $this->offeredTayarIds($order));
+    }
+
+    public function test_a_zone_order_also_goes_to_area_tayars_whose_area_holds_both_points(): void
+    {
+        $areaMode = Mode::factory()->area()->create();
+        $order = Order::factory()->create();
+        $holdsBoth = Area::factory()->create(['center_lat' => '30.0520000', 'center_lng' => '31.2430000', 'radius_km' => '3.00']);
+        $holdsPickupOnly = Area::factory()->create(['center_lat' => '30.0400000', 'center_lng' => '31.2300000', 'radius_km' => '1.50']);
+        $inside = $this->tayarAt('1', new WorkSessionSettings($areaMode, $holdsBoth));
+        $this->tayarAt('0.1', new WorkSessionSettings($areaMode, $holdsPickupOnly));
+
+        $this->dispatch($order);
+
+        $this->assertSame([$inside->user_id], $this->offeredTayarIds($order));
+    }
+
+    public function test_local_and_long_distance_tayars_never_get_each_others_orders(): void
+    {
+        $longDistance = Mode::factory()->longDistance()->create();
+        $localOrder = Order::factory()->create();
+        $longDistanceOrder = Order::factory()->create(['mode_id' => $longDistance->id]);
+        $local = $this->tayarAt('1');
+        $heading = $this->tayarAt('0.1', new WorkSessionSettings($longDistance, destinationAddress: 'Near the drop-off', destinationLat: '30.0600000', destinationLng: '31.2500000'));
+
+        $this->dispatch($localOrder);
+        $this->dispatch($longDistanceOrder);
+
+        $this->assertSame([$local->user_id], $this->offeredTayarIds($localOrder));
+        $this->assertSame([$heading->user_id], $this->offeredTayarIds($longDistanceOrder));
     }
 
     public function test_a_long_distance_order_goes_to_tayars_heading_near_the_drop_off_even_with_other_orders(): void

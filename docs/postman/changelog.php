@@ -29,6 +29,14 @@
 return [
 
     [
+        'version' => '1.14.0',
+        'date' => '2026-12-26',
+        'changes' => [
+            'Changed: GET /api/v1/tayar/offers — a tayar in the zone or area mode now gets both zone and area orders, when the pickup and drop-off are both inside the tayar\'s own radius or area. So the order\'s mode can differ from the work session\'s mode. Long distance is unchanged. Apps: Flutter tayar mode.',
+        ],
+    ],
+
+    [
         'version' => '1.13.0',
         'date' => '2026-12-23',
         'changes' => [
