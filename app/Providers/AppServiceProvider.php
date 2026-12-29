@@ -8,8 +8,10 @@ use App\Contracts\WhatsAppSender;
 use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Accounts\Models\BusinessProfile;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Domains\Accounts\Policies\BusinessProfilePolicy;
 use App\Domains\Accounts\Policies\MediaPolicy;
+use App\Domains\Accounts\Policies\UserNotificationPolicy;
 use App\Domains\Accounts\Policies\UserPolicy;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Orders\Models\OrderOffer;
@@ -77,6 +79,7 @@ class AppServiceProvider extends ServiceProvider
 
         Gate::policy(BusinessProfile::class, BusinessProfilePolicy::class);
         Gate::policy(User::class, UserPolicy::class);
+        Gate::policy(UserNotification::class, UserNotificationPolicy::class);
         Gate::policy(Media::class, MediaPolicy::class);
         Gate::policy(TayarProfile::class, TayarProfilePolicy::class);
         Gate::policy(Order::class, OrderPolicy::class);

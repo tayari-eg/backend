@@ -23,8 +23,8 @@ class SendRankAtRiskPush
             $type->value,
             $type->titleKey(),
             $type->bodyKey(),
-            [
-                'rank' => $event->rank->getTranslation('name', $tayar->locale->value),
+            fn (string $locale): array => [
+                'rank' => $event->rank->getTranslation('name', $locale),
                 'date' => $event->dropsAt->timezone(config('app.business_timezone'))->format('Y-m-d'),
             ],
             ['rank_code' => $event->rank->code, 'drops_at' => $event->dropsAt->toIso8601ZuluString()],

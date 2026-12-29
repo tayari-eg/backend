@@ -5,6 +5,7 @@ namespace Tests\Feature\Domains\Incentives;
 use App\Domains\Accounts\Actions\RecalculateBusinessRatingsAction;
 use App\Domains\Accounts\Models\BusinessProfile;
 use App\Domains\Accounts\Models\UserDevice;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Incentives\Actions\RecalculateTayarRankAction;
 use App\Domains\Incentives\Enums\RankChangeSource;
@@ -196,6 +197,14 @@ class RecalculateTayarRankActionTest extends TestCase
             ['rank_changed', __('push.rank_changed.up_body', ['rank' => $this->silver->getTranslation('name', 'ar')], 'ar')],
             ['rank_at_risk', __('push.rank_at_risk.body', ['rank' => $this->gold->getTranslation('name', 'ar'), 'date' => $dropsOn], 'ar')],
         ], $pushes);
+
+        // The inbox keeps the rank's name in both languages.
+        foreach (['ar', 'en'] as $locale) {
+            $this->assertSame([
+                __('push.rank_changed.up_body', ['rank' => $this->silver->getTranslation('name', $locale)], $locale),
+                __('push.rank_at_risk.body', ['rank' => $this->gold->getTranslation('name', $locale), 'date' => $dropsOn], $locale),
+            ], $user->inboxNotifications()->orderBy('id')->get()->map(fn (UserNotification $notification): string => $notification->getTranslation('body', $locale))->all());
+        }
     }
 
     public function test_night_eight_drops_the_rank_even_a_few_seconds_earlier_in_the_day_than_night_one(): void

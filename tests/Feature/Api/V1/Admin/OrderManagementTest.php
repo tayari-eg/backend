@@ -152,7 +152,7 @@ class OrderManagementTest extends TestCase
             ->assertJsonPath('data.status_history.0.changed_by.id', $this->staff->id);
 
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $tayar->user_id
-            && $job->data === ['type' => 'order_cancelled', 'order_id' => (string) $order->id, 'cancelled_by_type' => 'staff']);
+            && $this->pushDataWithoutNotificationId($job) === ['type' => 'order_cancelled', 'order_id' => (string) $order->id, 'cancelled_by_type' => 'staff']);
     }
 
     public function test_a_cancel_fee_owed_by_the_sender_shows_with_the_tayar_it_is_owed_to(): void
@@ -188,7 +188,7 @@ class OrderManagementTest extends TestCase
 
             $data = ['type' => 'order_not_delivered', 'order_id' => (string) $order->id];
             foreach ([$order->sender_id, $tayar->user_id] as $userId) {
-                Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $userId && $job->data === $data);
+                Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $userId && $this->pushDataWithoutNotificationId($job) === $data);
             }
         }
     }

@@ -303,6 +303,15 @@ return [
         'created_from' => 'from date',
         'created_to' => 'to date',
         'cursor' => 'page cursor',
+        'title' => 'title',
+        'title.ar' => 'Arabic title',
+        'title.en' => 'English title',
+        'body' => 'message',
+        'body.ar' => 'Arabic message',
+        'body.en' => 'English message',
+        'audience' => 'audience',
+        'user_id' => 'user',
+        'unread' => 'unread',
     ],
 
 ];

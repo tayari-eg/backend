@@ -39,4 +39,6 @@ enum StaffPermission: string
     case RatingsModerate = 'ratings.moderate';
     case RanksView = 'ranks.view';
     case RanksManage = 'ranks.manage';
+    case NotificationsView = 'notifications.view';
+    case NotificationsManage = 'notifications.manage';
 }

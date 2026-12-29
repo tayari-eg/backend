@@ -40,7 +40,7 @@ class OrderMatchingPushesTest extends TestCase
     private function assertPushedTo(int $userId, array $data, ?string $body = null): void
     {
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $userId
-            && $job->data === $data
+            && $this->pushDataWithoutNotificationId($job) === $data
             && ($body === null || $job->body === $body));
     }
 

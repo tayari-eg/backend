@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\V1\Client\BusinessDocumentController;
 use App\Http\Controllers\Api\V1\Client\BusinessProfileController;
 use App\Http\Controllers\Api\V1\Client\NationalIdController;
+use App\Http\Controllers\Api\V1\Client\NotificationController;
 use App\Http\Controllers\Api\V1\Client\OrderController;
 use App\Http\Controllers\Api\V1\Client\OrderEstimateController;
 use App\Http\Controllers\Api\V1\Client\OrderRatingController;
@@ -37,4 +38,13 @@ Route::middleware(['auth:sanctum', 'client'])->group(function (): void {
 
     Route::get('wallet', [WalletController::class, 'show'])->name('wallet.show');
     Route::get('wallet/transactions', [WalletController::class, 'transactions'])->name('wallet.transactions');
+
+    // The fixed paths come first, so {notification} never captures them.
+    Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+    Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount'])->name('notifications.unread-count');
+    Route::post('notifications/read-all', [NotificationController::class, 'markAllRead'])->name('notifications.read-all');
+    Route::get('notifications/{notification}', [NotificationController::class, 'show'])->name('notifications.show');
+    Route::post('notifications/{notification}/read', [NotificationController::class, 'markRead'])->name('notifications.read');
+    Route::post('notifications/{notification}/unread', [NotificationController::class, 'markUnread'])->name('notifications.unread');
+    Route::delete('notifications/{notification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
 });

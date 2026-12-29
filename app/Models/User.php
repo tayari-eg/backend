@@ -14,6 +14,7 @@ use App\Domains\Accounts\Enums\UserStatus;
 use App\Domains\Accounts\Enums\VerificationStatus;
 use App\Domains\Accounts\Models\BusinessProfile;
 use App\Domains\Accounts\Models\UserDevice;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Domains\Tayars\Enums\TayarStatus;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Models\Concerns\EscapesLikeValues;
@@ -109,6 +110,16 @@ class User extends Authenticatable implements HasMedia
     public function devices(): HasMany
     {
         return $this->hasMany(UserDevice::class);
+    }
+
+    /**
+     * The user's inbox. Not notifications(): the Notifiable trait already has that relation, for Laravel's own table.
+     *
+     * @return HasMany<UserNotification, $this>
+     */
+    public function inboxNotifications(): HasMany
+    {
+        return $this->hasMany(UserNotification::class);
     }
 
     /**

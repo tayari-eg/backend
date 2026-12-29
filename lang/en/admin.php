@@ -43,5 +43,6 @@ return [
     'tayar_rank_just_added' => 'Another rank was added at the same moment. Check the ranks and try again.',
     'tayar_rank_in_use' => 'Tayars hold or once held this rank, so it cannot be deleted.',
     'tayar_rank_is_starting' => 'This is the starting rank of every new tayar, so it cannot be deleted.',
+    'notification_recipient_invalid' => 'There is no active customer account with this id.',
 
 ];

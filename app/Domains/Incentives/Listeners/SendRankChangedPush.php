@@ -11,7 +11,7 @@ class SendRankChangedPush
     public function __construct(private SendPushNotificationAction $sendPush) {}
 
     /**
-     * The tayar hears of the new rank, by name in the tayar's language, with up or down in the data.
+     * The tayar hears of the new rank, by name in each language, with up or down in the data.
      */
     public function handle(TayarRankChanged $event): void
     {
@@ -23,7 +23,7 @@ class SendRankChangedPush
             $type->value,
             $type->titleKey(),
             $event->isUp() ? 'push.rank_changed.up_body' : 'push.rank_changed.down_body',
-            ['rank' => $event->to->getTranslation('name', $tayar->locale->value)],
+            fn (string $locale): array => ['rank' => $event->to->getTranslation('name', $locale)],
             ['rank_code' => $event->to->code, 'direction' => $event->isUp() ? 'up' : 'down'],
         );
     }

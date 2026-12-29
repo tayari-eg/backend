@@ -39,6 +39,7 @@ class SendTestPushCommandTest extends TestCase
 
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->data === ['type' => 'test']);
         Queue::assertPushed(SendPushToDevice::class, 2);
+        $this->assertDatabaseCount('user_notifications', 0);
     }
 
     public function test_it_finds_the_user_by_phone_in_local_format(): void
@@ -66,6 +67,19 @@ class SendTestPushCommandTest extends TestCase
 
         $this->artisan('push:test', ['user' => (string) $user->id])
             ->expectsOutputToContain("User {$user->id} has no devices")
+            ->assertSuccessful();
+
+        Queue::assertNothingPushed();
+    }
+
+    public function test_a_blocked_user_gets_a_warning_and_no_push(): void
+    {
+        Queue::fake();
+        $user = User::factory()->blocked()->create();
+        UserDevice::factory()->for($user)->create();
+
+        $this->artisan('push:test', ['user' => (string) $user->id])
+            ->expectsOutputToContain("User {$user->id} is blocked")
             ->assertSuccessful();
 
         Queue::assertNothingPushed();

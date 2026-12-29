@@ -6,6 +6,7 @@ use App\Domains\Accounts\Enums\StaffPermission;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Accounts\Models\BusinessProfile;
 use App\Domains\Accounts\Models\BusinessType;
+use App\Domains\Accounts\Models\StaffNotification;
 use App\Domains\Catalog\Models\Area;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Catalog\Models\Mode;
@@ -161,6 +162,11 @@ class AdminRolePermissionsTest extends TestCase
         'api.v1.admin.business-profiles.documents.store' => ['POST', 'businessProfile', StaffPermission::BusinessProfilesManage, ['collection' => 'tax_card']],
         'api.v1.admin.tayar-applications.documents.store' => ['POST', 'tayarProfile', StaffPermission::TayarsManage, ['collection' => 'personal_photo']],
         'api.v1.admin.tayar-applications.vehicle.documents.store' => ['POST', 'tayarProfile', StaffPermission::TayarsManage, ['collection' => 'vehicle_photos']],
+        'api.v1.admin.notifications.index' => ['GET', null, StaffPermission::NotificationsView],
+        'api.v1.admin.notifications.show' => ['GET', 'staffNotification', StaffPermission::NotificationsView],
+        'api.v1.admin.notifications.store' => ['POST', null, StaffPermission::NotificationsManage],
+        'api.v1.admin.notifications.update' => ['PATCH', 'staffNotification', StaffPermission::NotificationsManage],
+        'api.v1.admin.notifications.destroy' => ['DELETE', 'staffNotification', StaffPermission::NotificationsManage],
     ];
 
     /**
@@ -200,6 +206,7 @@ class AdminRolePermissionsTest extends TestCase
             'walletAdjustmentReason' => WalletAdjustmentReason::factory()->create(),
             'rating' => OrderRating::factory()->create(),
             'tayarRank' => TayarRank::factory()->create(),
+            'staffNotification' => StaffNotification::factory()->create(),
             null => null,
         };
     }

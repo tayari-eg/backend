@@ -243,7 +243,7 @@ class OrderTest extends TestCase
             ->assertJsonPath('data.cancel_fee', '0.00');
 
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $tayar->user_id
-            && $job->data === ['type' => 'order_cancelled', 'order_id' => (string) $order->id, 'cancelled_by_type' => 'sender']);
+            && $this->pushDataWithoutNotificationId($job) === ['type' => 'order_cancelled', 'order_id' => (string) $order->id, 'cancelled_by_type' => 'sender']);
     }
 
     public function test_after_the_free_period_my_cancel_records_the_fee_owed_to_the_tayar_capped_at_the_shipping_fee(): void

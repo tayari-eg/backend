@@ -8,6 +8,7 @@ use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Catalog\Enums\ModeCode;
 use App\Domains\Catalog\Models\Mode;
+use App\Domains\Orders\Enums\OrderPushType;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Tayars\Actions\GoOnlineAction;
 use App\Domains\Tayars\Data\WorkSessionSettings;
@@ -19,6 +20,7 @@ use App\Domains\Wallet\Enums\SystemWallet;
 use App\Domains\Wallet\Enums\TransactionType;
 use App\Domains\Wallet\Models\Wallet;
 use App\Domains\Wallet\Models\WalletPosting;
+use App\Jobs\SendPushToDevice;
 use App\Jobs\SendReceiverCodes;
 use App\Models\User;
 use Brick\Math\BigDecimal;
@@ -26,6 +28,7 @@ use Database\Seeders\RolesAndPermissionsSeeder;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -153,6 +156,27 @@ abstract class TestCase extends BaseTestCase
             $order->addMedia(UploadedFile::fake()->image('front.jpg'))->toMediaCollection(Order::PICKUP_PHOTOS);
             $order->addMedia(UploadedFile::fake()->image('back.jpg'))->toMediaCollection(Order::PICKUP_PHOTOS);
         });
+    }
+
+    /**
+     * The push data without the id of its inbox row, after checking the id is there. An order offer has no inbox row, so
+     * it must not have the id.
+     *
+     * @return array<string, string>
+     */
+    protected function pushDataWithoutNotificationId(SendPushToDevice $job): array
+    {
+        if ($job->data['type'] === OrderPushType::OrderOffer->value) {
+            $this->assertArrayNotHasKey('notification_id', $job->data);
+
+            return $job->data;
+        }
+
+        $this->assertArrayHasKey('notification_id', $job->data);
+        $this->assertIsString($job->data['notification_id']);
+        $this->assertNotSame('', $job->data['notification_id']);
+
+        return Arr::except($job->data, 'notification_id');
     }
 
     /**
