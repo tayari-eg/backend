@@ -16,6 +16,7 @@ enum OrderPushType: string
     case OrderOnTheWay = 'order_on_the_way';
     case OrderDelivered = 'order_delivered';
     case OrderNotDelivered = 'order_not_delivered';
+    case OrderMessage = 'order_message';
 
     public function titleKey(): string
     {

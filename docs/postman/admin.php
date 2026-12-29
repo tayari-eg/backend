@@ -16,7 +16,7 @@ return [
 
         - **Login:** Sanctum session cookie, like the website: **Get CSRF cookie**, then **Log in**.
         - **Postman setup:** open **Cookies › Domains Allowlist** and add the host of `{{appUrl}}` (for example `localhost`). Otherwise this folder's script can't read the `XSRF-TOKEN` cookie and requests answer **419**.
-        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `business_profiles.manage`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.manage`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `tayars.manage`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`, `orders.view`, `orders.manage`, `order_reasons.view`, `order_reasons.manage`, `wallets.view`, `wallets.settle`, `wallets.adjust`, `ratings.view`, `ratings.moderate`, `ranks.view`, `ranks.manage`, `notifications.view`, `notifications.manage`.
+        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `business_profiles.manage`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.manage`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `tayars.manage`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`, `orders.view`, `orders.manage`, `order_messages.view`, `order_reasons.view`, `order_reasons.manage`, `wallets.view`, `wallets.settle`, `wallets.adjust`, `ratings.view`, `ratings.moderate`, `ranks.view`, `ranks.manage`, `notifications.view`, `notifications.manage`.
         - **Roles:** `super_admin` (everything, and the only role with `staff.manage`); `admin` (everything except `staff.manage`); `ops` (view business types, vehicle types, categories, modes, areas, pricing rules and users, block users, and review business profiles, national IDs and tayar applications); `support` (view only: business profiles, national IDs, business types, vehicle types, categories, modes, areas, pricing rules, users and tayars).
         - Build the menu and buttons from `permissions` in **Get my account** only: hide what the user can't do. A super admin gets every permission in the list. `roles` is for display (for example the role badge in the top bar), never for access checks.
         MD,
@@ -716,6 +716,7 @@ return [
                 8. A delivered order shows both sides' `ratings` (moderate them under **Ratings**).
                 9. **New order** (`orders.manage`), for a business that phones in: pick the business, the category and the points → **Estimate order price**, then **Save** → **Create order**. The search for a tayar starts at once.
                 10. **Edit** (only while `status` is `looking_for_tayar`) → **Update order**; a new route or category needs **Estimate order price** first. **Delete** (only when no tayar ever accepted) → **Delete order**.
+                11. **Chat** tab on the order details page (only with `order_messages.view`) → **List order messages**: what the business and the tayar wrote to each other. Read only, and reading it does not mark anything as read for them.
                 MD,
             'requests' => [
                 [
@@ -732,6 +733,11 @@ return [
                     'route' => 'api.v1.admin.orders.offers.index',
                     'name' => 'List order offers',
                     'screen' => '**Order details › Offers** tab, on open and when the page changes.',
+                ],
+                [
+                    'route' => 'api.v1.admin.orders.messages.index',
+                    'name' => 'List order messages',
+                    'screen' => '**Order details › Chat** tab, on open and on scroll to older messages.',
                 ],
                 [
                     'route' => 'api.v1.public.order-reasons.index',

@@ -102,6 +102,7 @@ class AdminRolePermissionsTest extends TestCase
         'api.v1.admin.orders.show' => ['GET', 'order', StaffPermission::OrdersView],
         'api.v1.admin.orders.cancel' => ['POST', 'order', StaffPermission::OrdersManage],
         'api.v1.admin.orders.offers.index' => ['GET', 'order', StaffPermission::OrdersView],
+        'api.v1.admin.orders.messages.index' => ['GET', 'order', StaffPermission::OrderMessagesView],
         'api.v1.admin.orders.not-delivered' => ['POST', 'order', StaffPermission::OrdersManage],
         'api.v1.admin.orders.resend-codes' => ['POST', 'order', StaffPermission::OrdersManage],
         'api.v1.admin.wallets.index' => ['GET', null, StaffPermission::WalletsView],

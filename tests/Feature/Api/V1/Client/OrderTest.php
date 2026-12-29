@@ -7,6 +7,7 @@ use App\Domains\Accounts\Models\UserDevice;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Models\Order;
+use App\Domains\Orders\Models\OrderMessage;
 use App\Domains\Orders\Models\OrderOffer;
 use App\Domains\Orders\Models\OrderReason;
 use App\Domains\Pricing\Models\PricingRule;
@@ -104,6 +105,32 @@ class OrderTest extends TestCase
             ->assertJsonPath('data.id', $first->json('data.id'));
 
         $this->assertDatabaseCount('orders', 1);
+    }
+
+    public function test_create_and_cancel_return_the_chat_state_of_my_side(): void
+    {
+        $payload = $this->payload();
+        $orderId = $this->postJson(route('api.v1.client.orders.store'), $payload)
+            ->assertCreated()
+            ->assertJsonPath('data.unread_messages_count', 0)
+            ->assertJsonPath('data.can_chat', false)
+            ->json('data.id');
+
+        $order = Order::query()->findOrFail($orderId);
+        $order->forceFill(['status' => OrderStatus::Pending, 'tayar_id' => $this->onlineTayar(30.0450, 31.2360)->user_id, 'accepted_at' => now()])->save();
+        OrderMessage::factory()->forOrder($order)->byTayar()->count(2)->create();
+        OrderMessage::factory()->forOrder($order)->create();
+
+        // The same key again returns the order as it is now.
+        $this->postJson(route('api.v1.client.orders.store'), $payload)
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', true);
+
+        $this->postJson(route('api.v1.client.orders.cancel', $order), ['cancel_reason_id' => OrderReason::factory()->create()->id])
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', false);
     }
 
     public function test_a_changed_price_is_refused_and_nothing_is_created(): void

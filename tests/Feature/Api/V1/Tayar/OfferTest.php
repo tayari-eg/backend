@@ -5,6 +5,7 @@ namespace Tests\Feature\Api\V1\Tayar;
 use App\Domains\Orders\Enums\OfferStatus;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Models\Order;
+use App\Domains\Orders\Models\OrderMessage;
 use App\Domains\Orders\Models\OrderOffer;
 use App\Domains\Tayars\Actions\GoOnlineAction;
 use App\Domains\Tayars\Models\TayarProfile;
@@ -98,6 +99,26 @@ class OfferTest extends TestCase
             ->assertJsonPath('data.receiver.phone', '+201099999999')
             ->assertJsonPath('data.sender.phone', User::query()->whereKey($order->sender_id)->value('phone'))
             ->assertJsonPath('data.tayar_earning', '32.00');
+    }
+
+    public function test_accept_returns_the_chat_state_of_my_side(): void
+    {
+        $order = Order::factory()->create();
+        $offer = OrderOffer::factory()->forTayar($this->tayar)->create(['order_id' => $order->id]);
+
+        $this->postJson(route('api.v1.tayar.offers.accept', $offer))
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 0)
+            ->assertJsonPath('data.can_chat', true);
+
+        OrderMessage::factory()->forOrder($order)->count(2)->create();
+        OrderMessage::factory()->forOrder($order)->byTayar()->create();
+
+        // Accepting again returns the order as it is now.
+        $this->postJson(route('api.v1.tayar.offers.accept', $offer))
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', true);
     }
 
     public function test_accepting_an_expired_offer_is_a_422_on_offer(): void

@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Tayar\DeliveryController;
 use App\Http\Controllers\Api\V1\Tayar\LocationController;
 use App\Http\Controllers\Api\V1\Tayar\OfferController;
 use App\Http\Controllers\Api\V1\Tayar\OrderController;
+use App\Http\Controllers\Api\V1\Tayar\OrderMessageController;
 use App\Http\Controllers\Api\V1\Tayar\OrderRatingController;
 use App\Http\Controllers\Api\V1\Tayar\RankController;
 use App\Http\Controllers\Api\V1\Tayar\RatingController;
@@ -30,6 +31,11 @@ Route::middleware(['auth:sanctum', 'tayar'])->group(function (): void {
     });
 
     Route::put('orders/{order}/rating', [OrderRatingController::class, 'update'])->name('orders.rating.update');
+
+    Route::get('orders/{order}/messages', [OrderMessageController::class, 'index'])->name('orders.messages.index');
+    Route::post('orders/{order}/messages', [OrderMessageController::class, 'store'])->middleware('throttle:order-messages')->name('orders.messages.store');
+    Route::post('orders/{order}/messages/read', [OrderMessageController::class, 'markRead'])->name('orders.messages.read');
+
     Route::get('rank', RankController::class)->name('rank.show');
     Route::get('ratings', [RatingController::class, 'index'])->name('ratings.index');
 

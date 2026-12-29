@@ -6,6 +6,7 @@ use App\Domains\Accounts\Data\PhoneNumber;
 use App\Domains\Catalog\Models\Category;
 use App\Domains\Catalog\Models\Mode;
 use App\Domains\Orders\Enums\OrderCanceller;
+use App\Domains\Orders\Enums\OrderMessageSide;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Enums\ReceiverCode;
 use App\Domains\Orders\Enums\ShippingPaidBy;
@@ -15,6 +16,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
+use Closure;
 use Database\Factories\OrderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -328,6 +330,38 @@ class Order extends Model implements HasMedia
     }
 
     /**
+     * @return HasMany<OrderMessage, $this>
+     */
+    public function messages(): HasMany
+    {
+        return $this->hasMany(OrderMessage::class);
+    }
+
+    /**
+     * The business and the tayar can write to each other from the accept until the order ends.
+     */
+    public function isChatOpen(): bool
+    {
+        return $this->tayar_id !== null && in_array($this->status, OrderStatus::withTayarCases(), true);
+    }
+
+    /**
+     * Sets unread_messages_count, as withUnreadMessagesCount() does for a list.
+     */
+    public function loadUnreadMessagesCount(OrderMessageSide $reader): static
+    {
+        return $this->loadCount(self::unreadMessagesCount($reader));
+    }
+
+    /**
+     * @return array<string, Closure>
+     */
+    private static function unreadMessagesCount(OrderMessageSide $reader): array
+    {
+        return ['messages as unread_messages_count' => fn (Builder $messages) => $messages->unreadBy($reader)];
+    }
+
+    /**
      * @return BelongsTo<OrderReason, $this>
      */
     public function notDeliveredReason(): BelongsTo
@@ -431,6 +465,15 @@ class Order extends Model implements HasMedia
     public function searchEndsAt(): CarbonImmutable
     {
         return $this->price_accepted_at->toImmutable()->addMinutes(config()->integer('tayari.matching.search_timeout_minutes'));
+    }
+
+    /**
+     * @param  Builder<self>  $query
+     */
+    #[Scope]
+    protected function withUnreadMessagesCount(Builder $query, OrderMessageSide $reader): void
+    {
+        $query->withCount(self::unreadMessagesCount($reader));
     }
 
     /**

@@ -75,6 +75,9 @@ class OrderResource extends JsonResource
                 'name' => $this->notDeliveredReason->getTranslation('name', app()->getLocale()),
             ]),
             'not_delivered_note' => $this->not_delivered_note,
+            // The chat, on this side: messages from the other party not read yet, and whether writing is still possible.
+            'unread_messages_count' => $this->whenHas('unread_messages_count'),
+            'can_chat' => $this->isChatOpen(),
             // Within the rating window after delivery; my_rating is my own rating only, never the other party's.
             'can_rate' => $this->canBeRatedNow(),
             'rating_ends_at' => $this->ratingEndsAt()?->toIso8601ZuluString(),

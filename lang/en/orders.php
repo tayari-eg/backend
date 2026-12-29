@@ -29,5 +29,8 @@ return [
     'rating_business_only' => 'Only orders sent by a business can be rated for now.',
     'cannot_edit' => 'Only an order still looking for a tayar can be edited.',
     'cannot_delete' => 'A tayar accepted this order, so it cannot be deleted. Cancel it instead if it was not picked up yet.',
+    'chat_not_open' => 'You can write once a tayar accepts the order.',
+    'chat_closed' => 'This chat is closed because the order has ended.',
+    'message_key_used' => 'This message key was already used in another order. Use a new key.',
 
 ];

@@ -30,6 +30,7 @@ enum StaffPermission: string
     case PricingRulesManage = 'pricing_rules.manage';
     case OrdersView = 'orders.view';
     case OrdersManage = 'orders.manage';
+    case OrderMessagesView = 'order_messages.view';
     case OrderReasonsView = 'order_reasons.view';
     case OrderReasonsManage = 'order_reasons.manage';
     case WalletsView = 'wallets.view';

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Tayar;
 
 use App\Domains\Orders\Actions\AcceptOfferAction;
 use App\Domains\Orders\Actions\RejectOfferAction;
+use App\Domains\Orders\Enums\OrderMessageSide;
 use App\Domains\Orders\Enums\OrderStatus;
 use App\Domains\Orders\Models\OrderOffer;
 use App\Http\Controllers\Controller;
@@ -48,7 +49,7 @@ class OfferController extends Controller
 
         $order = $acceptOffer->handle($offer, $request->user());
 
-        return OrderResource::make($order->load(OrderController::RELATIONS));
+        return OrderResource::make($order->load(OrderController::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 
     /**

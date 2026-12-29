@@ -3,6 +3,7 @@
 namespace Tests\Feature\Api\V1\Tayar;
 
 use App\Domains\Orders\Models\Order;
+use App\Domains\Orders\Models\OrderMessage;
 use App\Domains\Orders\Models\OrderReason;
 use App\Domains\Tayars\Models\TayarProfile;
 use App\Models\User;
@@ -86,6 +87,40 @@ class DeliveryFlowTest extends TestCase
             ->assertJsonPath('data.status', 'not_delivered')
             ->assertJsonPath('data.not_delivered_reason.id', $reason->id)
             ->assertJsonPath('data.not_delivered_note', 'Wrong size.');
+    }
+
+    public function test_every_step_returns_the_chat_state_of_my_side(): void
+    {
+        $withMessages = function (Order $order): Order {
+            OrderMessage::factory()->forOrder($order)->count(2)->create();
+            OrderMessage::factory()->forOrder($order)->byTayar()->create();
+
+            return $order;
+        };
+        $order = $withMessages(Order::factory()->acceptedBy($this->tayar)->create());
+
+        $this->post(route('api.v1.tayar.orders.pickup', $order), [...$this->position(), 'photos' => [UploadedFile::fake()->image('a.jpg')]], ['Accept' => 'application/json'])
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', true);
+
+        $this->postJson(route('api.v1.tayar.orders.receiver-confirmed', $order), $this->position())
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', true);
+
+        $this->postJson(route('api.v1.tayar.orders.deliver', $order), [...$this->position(), 'code' => $this->sendReceiverCodes($order)['delivery']])
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', false);
+
+        $refused = $withMessages(Order::factory()->onTheWayWith($this->tayar)->create());
+        $code = $this->sendReceiverCodes($refused)['refusal'];
+
+        $this->postJson(route('api.v1.tayar.orders.not-delivered', $refused), [...$this->position(), 'code' => $code, 'not_delivered_reason_id' => OrderReason::factory()->notDelivered()->create()->id])
+            ->assertOk()
+            ->assertJsonPath('data.unread_messages_count', 2)
+            ->assertJsonPath('data.can_chat', false);
     }
 
     public function test_photos_are_required_images_one_to_four_and_the_position_is_required(): void

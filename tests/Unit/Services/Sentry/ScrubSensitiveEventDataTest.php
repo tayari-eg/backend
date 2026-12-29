@@ -61,6 +61,22 @@ class ScrubSensitiveEventDataTest extends TestCase
         );
     }
 
+    public function test_it_removes_message_texts_but_keeps_an_array_body(): void
+    {
+        $event = Event::createEvent();
+        $event->setRequest(['data' => ['body' => 'Private words', 'idempotency_key' => 'kept']]);
+        $event->setExtra(['push' => ['Body' => 'Private words', 'order_id' => 7]]);
+        $event->setBreadcrumb([
+            new Breadcrumb(Breadcrumb::LEVEL_INFO, Breadcrumb::TYPE_DEFAULT, 'log', null, ['body' => 'Private words', 'status_code' => 200]),
+        ]);
+
+        $scrubbed = ScrubSensitiveEventData::beforeSend($event);
+
+        $this->assertSame(['idempotency_key' => 'kept'], $scrubbed->getRequest()['data']);
+        $this->assertSame(['push' => ['order_id' => 7]], $scrubbed->getExtra());
+        $this->assertSame(['status_code' => 200], $scrubbed->getBreadcrumbs()[0]->getMetadata());
+    }
+
     public function test_a_json_string_body_is_scrubbed_too(): void
     {
         $event = Event::createEvent();

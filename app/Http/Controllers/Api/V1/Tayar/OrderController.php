@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1\Tayar;
 
+use App\Domains\Orders\Enums\OrderMessageSide;
 use App\Domains\Orders\Models\Order;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Tayar\ListOrdersRequest;
@@ -25,6 +26,7 @@ class OrderController extends Controller
             ->where('tayar_id', $request->user()->id)
             ->whereStatusIn($request->statuses())
             ->with(self::RELATIONS)
+            ->withUnreadMessagesCount(OrderMessageSide::Tayar)
             ->orderByDesc('id')
             ->cursorPaginate($request->perPage());
 
@@ -38,6 +40,6 @@ class OrderController extends Controller
     {
         Gate::authorize('viewAsTayar', $order);
 
-        return OrderResource::make($order->load(self::RELATIONS));
+        return OrderResource::make($order->load(self::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 }
