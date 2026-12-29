@@ -161,11 +161,11 @@ return [
                 3. On logout, call **Remove push token** **before** **Log out**, while the login is still valid. Logging out does not remove it, so without this call the phone keeps getting the old user's notifications.
                 4. Ask for notification permission (iOS, and Android 13 and later) before getting the token.
 
-                **What the app receives.** Every push is sent to all of the user's saved devices, through FCM:
+                **What the app receives.** Every push is sent to all of the user's saved devices, through FCM (an `order_message` only to the :push_max_devices devices that called **Save push token** last):
 
                 - `notification.title` and `notification.body`: already in the user's language (`locale`), so show them as they are.
                 - `data`: every value is a **string**. There is always a `type`; each type adds its own keys. Ignore a `type` the app does not know.
-                - `data.notification_id`: the `id` of the same notification in the **Notifications inbox**, on every type except `order_offer` and `test`, which are not kept there. Use it to mark the notification as read when the user taps the push. It can be missing, so check first.
+                - `data.notification_id`: the `id` of the same notification in the **Notifications inbox**, on every type except `order_offer`, `order_message` and `test`, which are not kept there. Use it to mark the notification as read when the user taps the push. It can be missing, so check first.
 
                 The types so far:
 
@@ -181,6 +181,7 @@ return [
                 | `order_on_the_way` | the sender, when the receiver confirmed and the order is on the way | `order_id` | **Order details** (client mode) |
                 | `order_delivered` | the sender, when the receiver's delivery code was accepted | `order_id` | **Order details** (client mode) |
                 | `order_not_delivered` | the sender; also the tayar when staff close the order (receiver unreachable) | `order_id` | **Order details** (client mode) or **My order** (tayar mode) |
+                | `order_message` | the other side of the order's chat, for a new message (the title has the sender's name and the order code, the body the start of the text) | `order_id`, `message_id`, `recipient_side` (`client` or `tayar`: the side of the app to open) | the **Chat** of the order, in the mode from `recipient_side` |
                 | `wallet_payout_recorded` | a tayar or business Tayari paid | `wallet_id`, `posting_id` | **Wallet** (tayar or client mode) |
                 | `wallet_cash_received` | a tayar whose cash hand-in staff recorded | `wallet_id`, `posting_id` | **Wallet** (tayar mode) |
                 | `wallet_adjusted` | the owner of a wallet staff adjusted, or whose payout or hand-in staff reversed | `wallet_id`, `posting_id` | **Wallet** (tayar or client mode) |
@@ -467,6 +468,10 @@ return [
                 10. From acceptance to delivery, **Order details** shows the tayar on a map from `tayar.location` (with how old `updated_at` is) and the steps: picked up (with the pickup photos), on the way, delivered or not delivered (with the reason). Poll **Get order** every 10 to 15 seconds while the screen is open, and on `order_picked_up`, `order_on_the_way`, `order_delivered` and `order_not_delivered` pushes. There is no ETA.
                 11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS, and a WhatsApp message with the order code and a **Track** button (only once a real SMS provider and the WhatsApp account are configured); a **Share tracking link** button can build it from `tracking_token`. Delivery does not check payment yet.
                 12. **Rate your tayar:** a delivered order shows a card with 1 to 5 stars and an optional comment while `can_rate` is true (:rating_window_hours hours after delivery, until `rating_ends_at`) → **Rate the tayar**. Fill it from `my_rating` to let the user change it; after `rating_ends_at` show it read-only. The tayar sees the rating only after that, without the order or the business name. Open the card from the `order_delivered` push.
+                13. **Chat** with the tayar: a **Message** button on **Order details** with a badge from `unread_messages_count`. Open the chat with **Get messages** (newest first; older ones with `cursor`), then **Mark messages as read** with the highest `id` received and shown. It is text only.
+                14. While the chat screen is open, call **Get messages** with `after_id` = the highest `id` received from **Get messages** (0 until it has returned a message), every 3 to 5 seconds; while `meta.has_more` is true, call again at once with the new highest `id`. **Never use the `id` that Send message returned** as `after_id` or `last_message_id`: a message the other side wrote just before would be skipped, and marked as read unseen. A poll also returns the user's own messages, so add and update rows by `id`. Update the read marks from `meta.last_read_message_id`, and call **Mark messages as read** when new messages from the tayar are seen. **Stop polling when the screen closes.**
+                15. **Send message:** make one `idempotency_key` (UUID) for each message and reuse it for every retry of that message. Show the input only while `can_chat` (or `meta.can_send`) is true. After the order ends the chat is read-only: keep polling it only if the order itself is still being polled.
+                16. **Push:** an `order_message` push opens the chat of `order_id`; `recipient_side` tells which mode to open. While that chat is already open, don't show a banner: poll at once instead.
                 MD,
             'requests' => [
                 [
@@ -507,6 +512,24 @@ return [
                     'name' => 'Rate the tayar',
                     'screen' => '**Rate your tayar** card on a delivered order, when the user taps **Send** (or **Update**).',
                     'next' => 'Show the stars as sent; the card stays editable until `editable_until`.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.index',
+                    'name' => 'Get messages',
+                    'screen' => '**Chat** screen, on open, on scroll to older messages, and every 3 to 5 seconds with `after_id` while it is open.',
+                    'next' => 'Call **Mark messages as read** when messages from the tayar are seen.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.store',
+                    'name' => 'Send message',
+                    'screen' => '**Chat** screen, when the user taps **Send**, and on a retry with the same `idempotency_key`.',
+                    'next' => 'Give the "sending" row the returned `id` (201 or 200). The next poll returns the same message: update that row. Don\'t use this `id` for `after_id` or `last_message_id`.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.read',
+                    'name' => 'Mark messages as read',
+                    'screen' => '**Chat** screen, when messages from the tayar are seen.',
+                    'next' => 'Set the badge to `unread_count`.',
                 ],
             ],
         ],
@@ -552,6 +575,10 @@ return [
                 2. **My order** screen → **Get my order**: the pickup (with `contact_phone`), the sender (`phone`, `business_name`), the receiver (`name`, `phone`), the drop-off and my earning. Call buttons for each phone while the order is active; once it is past, the phones are null and only the names show.
                 3. In the zone and area modes a tayar holds :max_active_orders accepted order at a time (long distance: up to :max_active_orders_long_distance); while at the limit, no new offers arrive.
                 4. An `order_cancelled` push means the sender or staff cancelled the order (`cancelled_by_type`): reload it, show it as cancelled and stop the trip. When the sender cancelled after the free period, `cancel_fee` shows what the sender owes the tayar (added to the tayar's wallet).
+                5. **Chat** with the business: a **Message** button on **My order** with a badge from `unread_messages_count`. Open the chat with **Get messages** (newest first; older ones with `cursor`), then **Mark messages as read** with the highest `id` received and shown. It is text only.
+                6. While the chat screen is open, call **Get messages** with `after_id` = the highest `id` received from **Get messages** (0 until it has returned a message), every 3 to 5 seconds; while `meta.has_more` is true, call again at once with the new highest `id`. **Never use the `id` that Send message returned** as `after_id` or `last_message_id`: a message the other side wrote just before would be skipped, and marked as read unseen. A poll also returns the user's own messages, so add and update rows by `id`. Update the read marks from `meta.last_read_message_id`, and call **Mark messages as read** when new messages from the business are seen. **Stop polling when the screen closes.**
+                7. **Send message:** make one `idempotency_key` (UUID) for each message and reuse it for every retry of that message. Show the input only while `can_chat` (or `meta.can_send`) is true. After the order ends the chat is read-only: keep polling it only if the order itself is still being polled.
+                8. **Push:** an `order_message` push opens the chat of `order_id`; `recipient_side` tells which mode to open. While that chat is already open, don't show a banner: poll at once instead.
                 MD,
             'requests' => [
                 [
@@ -563,6 +590,24 @@ return [
                     'route' => 'api.v1.tayar.orders.show',
                     'name' => 'Get my order',
                     'screen' => '**My order** screen, on open and on an `order_cancelled` push.',
+                ],
+                [
+                    'route' => 'api.v1.tayar.orders.messages.index',
+                    'name' => 'Get messages',
+                    'screen' => '**Chat** screen, on open, on scroll to older messages, and every 3 to 5 seconds with `after_id` while it is open.',
+                    'next' => 'Call **Mark messages as read** when messages from the business are seen.',
+                ],
+                [
+                    'route' => 'api.v1.tayar.orders.messages.store',
+                    'name' => 'Send message',
+                    'screen' => '**Chat** screen, when the user taps **Send**, and on a retry with the same `idempotency_key`.',
+                    'next' => 'Give the "sending" row the returned `id` (201 or 200). The next poll returns the same message: update that row. Don\'t use this `id` for `after_id` or `last_message_id`.',
+                ],
+                [
+                    'route' => 'api.v1.tayar.orders.messages.read',
+                    'name' => 'Mark messages as read',
+                    'screen' => '**Chat** screen, when messages from the business are seen.',
+                    'next' => 'Set the badge to `unread_count`.',
                 ],
             ],
         ],
@@ -704,7 +749,7 @@ return [
                 4. **Mark all as read**, **Mark as unread** and **Delete** from the row menu or a swipe.
                 5. Tapping a push: `data.notification_id` is the notification's `id` here.
 
-                - **Not kept here:** `order_offer` (it expires within a minute) and `test`.
+                - **Not kept here:** `order_offer` (it expires within a minute), `order_message` (it is in the order's chat) and `test`.
                 - **Deleted orders:** `data.order_id` may point to an order staff deleted since. When it answers 404, show "This order is no longer available" and stay on the list.
                 - **Language:** the inbox follows `Accept-Language`; a push is in the account's saved language, so the two can differ.
                 - **Log out:** always call **Remove push token** before **Log out** (see **Push notifications**).

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api\V1\Client;
 
 use App\Domains\Orders\Actions\CancelOrderAction;
 use App\Domains\Orders\Actions\CreateOrderAction;
+use App\Domains\Orders\Enums\OrderMessageSide;
 use App\Domains\Orders\Models\Order;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Client\Orders\CancelOrderRequest;
@@ -31,6 +32,7 @@ class OrderController extends Controller
             ->where('sender_id', $request->user()->id)
             ->whereStatusIn($request->statuses())
             ->with(self::RELATIONS)
+            ->withUnreadMessagesCount(OrderMessageSide::Business)
             ->orderByDesc('id')
             ->cursorPaginate($request->perPage());
 
@@ -44,7 +46,7 @@ class OrderController extends Controller
     {
         Gate::authorize('view', $order);
 
-        return OrderResource::make($order->load(self::RELATIONS));
+        return OrderResource::make($order->load(self::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Business));
     }
 
     /**
@@ -55,7 +57,7 @@ class OrderController extends Controller
     {
         $order = $createOrder->handle($request->user(), $request->orderAttributes());
 
-        return OrderResource::make($order->load(self::RELATIONS))
+        return OrderResource::make($order->load(self::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Business))
             ->response()
             ->setStatusCode($order->wasRecentlyCreated ? Response::HTTP_CREATED : Response::HTTP_OK);
     }
@@ -68,6 +70,6 @@ class OrderController extends Controller
     {
         $order = $cancelOrder->handle($order, $request->user(), $request->cancelReason(), $request->note());
 
-        return OrderResource::make($order->load(self::RELATIONS));
+        return OrderResource::make($order->load(self::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Business));
     }
 }

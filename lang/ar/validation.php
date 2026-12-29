@@ -297,6 +297,8 @@ return [
         'audience' => 'المستلمون',
         'user_id' => 'المستخدم',
         'unread' => 'غير مقروء',
+        'after_id' => 'بعد الرسالة',
+        'last_message_id' => 'آخر رسالة',
     ],
 
 ];

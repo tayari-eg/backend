@@ -51,6 +51,12 @@ return [
         'title' => 'لم يتم تسليم الطلب',
         'body' => 'لم يتم تسليم الطلب :code. افتحه لمعرفة السبب.',
     ],
+
+    'order_message' => [
+        'title' => ':sender · :code',
+        'body' => ':message',
+    ],
+
     'wallet_payout_recorded' => [
         'title' => 'تم التحويل',
         'body' => 'حوّلت لك طياري :amount جنيه. افتح محفظتك لمعرفة التفاصيل.',

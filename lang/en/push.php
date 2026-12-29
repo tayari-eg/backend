@@ -51,6 +51,12 @@ return [
         'title' => 'Order not delivered',
         'body' => 'Order :code was not delivered. Open it to see why.',
     ],
+
+    'order_message' => [
+        'title' => ':sender · :code',
+        'body' => ':message',
+    ],
+
     'wallet_payout_recorded' => [
         'title' => 'Payout sent',
         'body' => 'Tayari paid you EGP :amount. Open your wallet for the details.',

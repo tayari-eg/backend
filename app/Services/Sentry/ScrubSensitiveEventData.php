@@ -8,7 +8,7 @@ use Sentry\Event;
 use Sentry\EventHint;
 
 /**
- * Sentry's before_send hook: removes codes, OTPs, passwords, tokens and the Authorization and Cookie headers from the
+ * Sentry's before_send hook: removes codes, OTPs, passwords, tokens, message texts and the Authorization and Cookie headers from the
  * request (body, query string, URL, headers, cookies), the extra data, the contexts and the breadcrumbs, at any depth,
  * and masks the tracking token in /track/{token} URLs. Everything else is kept.
  */
@@ -28,6 +28,12 @@ class ScrubSensitiveEventData
         'authorization',
         'cookie',
     ];
+
+    /**
+     * What a person wrote in a chat message or a notification. Only as text: an array under this name (the body of an
+     * HTTP call, for example) is scrubbed inside instead.
+     */
+    private const string MESSAGE_KEY = 'body';
 
     /**
      * Breadcrumb metadata that holds a URL.
@@ -76,7 +82,7 @@ class ScrubSensitiveEventData
     private static function scrubBreadcrumb(Breadcrumb $breadcrumb): Breadcrumb
     {
         foreach ($breadcrumb->getMetadata() as $name => $value) {
-            if (self::isSensitive($name)) {
+            if (self::isSensitive($name) || self::isMessageText($name, $value)) {
                 $breadcrumb = $breadcrumb->withoutMetadata($name);
             } elseif (is_array($value)) {
                 $breadcrumb = $breadcrumb->withMetadata($name, self::scrubArray($value));
@@ -97,7 +103,7 @@ class ScrubSensitiveEventData
     private static function scrubArray(array $data): array
     {
         foreach ($data as $key => $value) {
-            if (is_string($key) && self::isSensitive($key)) {
+            if (is_string($key) && (self::isSensitive($key) || self::isMessageText($key, $value))) {
                 unset($data[$key]);
             } elseif (is_array($value)) {
                 $data[$key] = self::scrubArray($value);
@@ -135,6 +141,11 @@ class ScrubSensitiveEventData
         });
 
         return implode('&', $pairs);
+    }
+
+    private static function isMessageText(string $key, mixed $value): bool
+    {
+        return is_string($value) && strtolower($key) === self::MESSAGE_KEY;
     }
 
     private static function isSensitive(string $key): bool

@@ -114,6 +114,8 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('delivery-codes', fn (Request $request): Limit => Limit::perMinute(config('tayari.tracking.code_requests_per_minute'))->by('delivery-codes:'.$request->user()->id));
 
+        RateLimiter::for('order-messages', fn (Request $request): Limit => Limit::perMinute(config('tayari.chat.messages_per_minute'))->by('order-messages:'.$request->user()->id));
+
         RateLimiter::for('tracking', fn (Request $request): Limit => Limit::perMinute(config('tayari.tracking.requests_per_minute'))
             ->by('tracking:'.$request->ip()));
 

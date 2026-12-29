@@ -216,6 +216,10 @@ return [
                 10. From acceptance to delivery, **Order details** shows the tayar on a map from `tayar.location` (with how old `updated_at` is) and the steps: picked up (with the pickup photos), on the way, delivered or not delivered (with the reason). Reload every 10 to 15 seconds while the page is open. There is no ETA.
                 11. After pickup nobody can cancel. The receiver gets the codes and the tracking link by SMS, and a WhatsApp message with the order code and a **Track** button (only once a real SMS provider and the WhatsApp account are configured); a **Copy tracking link** button can build it from `tracking_token` (folder 8). Delivery does not check payment yet.
                 12. **Rate your tayar:** a delivered order shows 1 to 5 stars and an optional comment while `can_rate` is true (:rating_window_hours hours after delivery, until `rating_ends_at`) → **Rate the tayar**. Fill it from `my_rating` so the user can change it; after `rating_ends_at` show it read-only. The tayar sees the rating only after that, without the order or the business name.
+                13. **Chat** with the tayar: a **Message** button on **Order details** with a badge from `unread_messages_count`. Open the chat with **Get messages** (newest first; older ones with `cursor`), then **Mark messages as read** with the highest `id` received and shown. It is text only.
+                14. While the chat panel is open, call **Get messages** with `after_id` = the highest `id` received from **Get messages** (0 until it has returned a message), every 3 to 5 seconds; while `meta.has_more` is true, call again at once with the new highest `id`. **Never use the `id` that Send message returned** as `after_id` or `last_message_id`: a message the other side wrote just before would be skipped, and marked as read unseen. A poll also returns the user's own messages, so add and update rows by `id`. Update the read marks from `meta.last_read_message_id`, and call **Mark messages as read** when new messages from the tayar are seen. **Stop polling when the panel closes.**
+                15. **Send message:** make one `idempotency_key` (UUID) for each message and reuse it for every retry of that message. Show the input only while `can_chat` (or `meta.can_send`) is true. After the order ends the chat is read-only: keep polling it only if the order itself is still being polled.
+                16. The website gets no push for a new message: show `unread_messages_count` as a badge from the normal polling of **Get order** and **Get my orders**. Don't poll the chat just for the badge.
                 MD,
             'requests' => [
                 [
@@ -256,6 +260,24 @@ return [
                     'name' => 'Rate the tayar',
                     'screen' => '**Rate your tayar** card on a delivered order, when the user clicks **Send** (or **Update**).',
                     'next' => 'Show the stars as sent; the card stays editable until `editable_until`.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.index',
+                    'name' => 'Get messages',
+                    'screen' => '**Chat** panel, on open, on scroll to older messages, and every 3 to 5 seconds with `after_id` while it is open.',
+                    'next' => 'Call **Mark messages as read** when messages from the tayar are seen.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.store',
+                    'name' => 'Send message',
+                    'screen' => '**Chat** panel, when the user clicks **Send**, and on a retry with the same `idempotency_key`.',
+                    'next' => 'Give the "sending" row the returned `id` (201 or 200). The next poll returns the same message: update that row. Don\'t use this `id` for `after_id` or `last_message_id`.',
+                ],
+                [
+                    'route' => 'api.v1.client.orders.messages.read',
+                    'name' => 'Mark messages as read',
+                    'screen' => '**Chat** panel, when messages from the tayar are seen.',
+                    'next' => 'Set the badge to `unread_count`.',
                 ],
             ],
         ],

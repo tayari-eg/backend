@@ -29,6 +29,50 @@
 return [
 
     [
+        'version' => '1.16.1',
+        'date' => '2026-12-30',
+        'changes' => [
+            'Docs: GET /api/v1/client/orders/{order}/messages — corrected polling: `after_id` is the highest `id` received from this request (0 for an empty chat), never the one Send message returned. A poll also returns my own messages, so add and update rows by `id`. Apps: React website, Flutter client mode.',
+            'Changed: GET /api/v1/client/orders/{order}/messages — an invalid `cursor` now answers 422, as documented. Apps: React website, Flutter client mode.',
+            'Docs: POST /api/v1/client/orders/{order}/messages — the returned `id` is only for updating the sent row. Apps: React website, Flutter client mode.',
+            'Docs: POST /api/v1/client/orders/{order}/messages/read — `last_message_id` is the highest `id` received from Get messages and shown to the user. Apps: React website, Flutter client mode.',
+            'Docs: GET /api/v1/tayar/orders/{order}/messages — corrected polling: `after_id` is the highest `id` received from this request (0 for an empty chat), never the one Send message returned. A poll also returns my own messages, so add and update rows by `id`. Apps: Flutter tayar mode.',
+            'Changed: GET /api/v1/tayar/orders/{order}/messages — an invalid `cursor` now answers 422, as documented. Apps: Flutter tayar mode.',
+            'Docs: POST /api/v1/tayar/orders/{order}/messages — the returned `id` is only for updating the sent row. Apps: Flutter tayar mode.',
+            'Docs: POST /api/v1/tayar/orders/{order}/messages/read — `last_message_id` is the highest `id` received from Get messages and shown to the user. Apps: Flutter tayar mode.',
+            'Changed: GET /api/v1/admin/orders/{order}/messages — an invalid `cursor` now answers 422, as documented. Apps: Admin panel.',
+            'Docs: the `order_message` push goes only to the 5 devices of the user that called Save push token last. Apps: Flutter client mode, Flutter tayar mode.',
+        ],
+    ],
+
+    [
+        'version' => '1.16.0',
+        'date' => '2026-12-30',
+        'changes' => [
+            'Added: GET /api/v1/client/orders/{order}/messages — lists the chat with the tayar of an order, newest first; poll it with `after_id`. Never marks anything as read. Apps: React website, Flutter client mode.',
+            'Added: POST /api/v1/client/orders/{order}/messages — sends a text message to the tayar while the order is `pending`, `picked_up` or `ongoing`. Apps: React website, Flutter client mode.',
+            'Added: POST /api/v1/client/orders/{order}/messages/read — marks the messages from the tayar as read, up to `last_message_id`. Apps: React website, Flutter client mode.',
+            'Added: GET /api/v1/tayar/orders/{order}/messages — lists the chat with the business of an order, newest first; poll it with `after_id`. Never marks anything as read. Apps: Flutter tayar mode.',
+            'Added: POST /api/v1/tayar/orders/{order}/messages — sends a text message to the business while the order is `pending`, `picked_up` or `ongoing`. Apps: Flutter tayar mode.',
+            'Added: POST /api/v1/tayar/orders/{order}/messages/read — marks the messages from the business as read, up to `last_message_id`. Apps: Flutter tayar mode.',
+            'Added: GET /api/v1/admin/orders/{order}/messages — lists the chat of an order, read only. Needs the new permission `order_messages.view`. Apps: Admin panel.',
+            'Changed: GET /api/v1/client/orders — new fields `unread_messages_count` and `can_chat`. Apps: React website, Flutter client mode.',
+            'Changed: POST /api/v1/client/orders — new fields `unread_messages_count` and `can_chat`. Apps: React website, Flutter client mode.',
+            'Changed: GET /api/v1/client/orders/{order} — new fields `unread_messages_count` and `can_chat`. Apps: React website, Flutter client mode.',
+            'Changed: POST /api/v1/client/orders/{order}/cancel — new fields `unread_messages_count` and `can_chat`. Apps: React website, Flutter client mode.',
+            'Changed: GET /api/v1/tayar/orders — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: GET /api/v1/tayar/orders/{order} — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: POST /api/v1/tayar/offers/{offer}/accept — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: POST /api/v1/tayar/orders/{order}/pickup — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: POST /api/v1/tayar/orders/{order}/receiver-confirmed — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: POST /api/v1/tayar/orders/{order}/deliver — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: POST /api/v1/tayar/orders/{order}/not-delivered — new fields `unread_messages_count` and `can_chat`. Apps: Flutter tayar mode.',
+            'Changed: GET /api/v1/auth/me — `permissions` can now also hold `order_messages.view`. Apps: Admin panel.',
+            'Docs: new push type `order_message` with `order_id`, `message_id` and `recipient_side` (`client` or `tayar`). It is not kept in the notifications inbox and has no `notification_id`. Apps: Flutter client mode, Flutter tayar mode.',
+        ],
+    ],
+
+    [
         'version' => '1.15.0',
         'date' => '2026-12-29',
         'changes' => [

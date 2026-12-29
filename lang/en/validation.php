@@ -312,6 +312,8 @@ return [
         'audience' => 'audience',
         'user_id' => 'user',
         'unread' => 'unread',
+        'after_id' => 'after message',
+        'last_message_id' => 'last message',
     ],
 
 ];

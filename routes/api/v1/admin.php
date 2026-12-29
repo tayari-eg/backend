@@ -13,6 +13,7 @@ use App\Http\Controllers\Api\V1\Admin\NationalIdReviewController;
 use App\Http\Controllers\Api\V1\Admin\NotificationController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
 use App\Http\Controllers\Api\V1\Admin\OrderEstimateController;
+use App\Http\Controllers\Api\V1\Admin\OrderMessageController;
 use App\Http\Controllers\Api\V1\Admin\OrderOfferController;
 use App\Http\Controllers\Api\V1\Admin\OrderReasonController;
 use App\Http\Controllers\Api\V1\Admin\PricingRuleController;
@@ -190,6 +191,10 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
         Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
         Route::get('orders/{order}/offers', OrderOfferController::class)->name('orders.offers.index');
     });
+
+    Route::get('orders/{order}/messages', OrderMessageController::class)
+        ->middleware('permission:'.StaffPermission::OrderMessagesView->value)
+        ->name('orders.messages.index');
 
     Route::middleware('permission:'.StaffPermission::OrdersManage->value)->group(function (): void {
         Route::post('orders/estimate', OrderEstimateController::class)->name('orders.estimate');

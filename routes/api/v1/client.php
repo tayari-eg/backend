@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Client\NationalIdController;
 use App\Http\Controllers\Api\V1\Client\NotificationController;
 use App\Http\Controllers\Api\V1\Client\OrderController;
 use App\Http\Controllers\Api\V1\Client\OrderEstimateController;
+use App\Http\Controllers\Api\V1\Client\OrderMessageController;
 use App\Http\Controllers\Api\V1\Client\OrderRatingController;
 use App\Http\Controllers\Api\V1\Client\TayarDocumentController;
 use App\Http\Controllers\Api\V1\Client\TayarProfileController;
@@ -35,6 +36,10 @@ Route::middleware(['auth:sanctum', 'client'])->group(function (): void {
     Route::get('orders/{order}', [OrderController::class, 'show'])->name('orders.show');
     Route::post('orders/{order}/cancel', [OrderController::class, 'cancel'])->name('orders.cancel');
     Route::put('orders/{order}/rating', [OrderRatingController::class, 'update'])->name('orders.rating.update');
+
+    Route::get('orders/{order}/messages', [OrderMessageController::class, 'index'])->name('orders.messages.index');
+    Route::post('orders/{order}/messages', [OrderMessageController::class, 'store'])->middleware('throttle:order-messages')->name('orders.messages.store');
+    Route::post('orders/{order}/messages/read', [OrderMessageController::class, 'markRead'])->name('orders.messages.read');
 
     Route::get('wallet', [WalletController::class, 'show'])->name('wallet.show');
     Route::get('wallet/transactions', [WalletController::class, 'transactions'])->name('wallet.transactions');

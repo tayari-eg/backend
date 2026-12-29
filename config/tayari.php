@@ -305,6 +305,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Order chat
+    |--------------------------------------------------------------------------
+    |
+    | The business and the tayar of an order write to each other:
+    | message_max_length characters per message, and messages_per_minute sends
+    | for each user. Polling for new messages has no limit. A message is pushed
+    | to the push_max_devices devices the other side used last, and no new send
+    | starts after push_max_seconds.
+    |
+    */
+
+    'chat' => [
+        'message_max_length' => 1000,
+        'messages_per_minute' => (int) env('CHAT_MESSAGES_PER_MINUTE', 30),
+        'push_max_devices' => 5,
+        'push_max_seconds' => 10,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Pagination
     |--------------------------------------------------------------------------
     */

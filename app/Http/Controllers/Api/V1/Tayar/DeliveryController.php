@@ -6,6 +6,7 @@ use App\Domains\Orders\Actions\ConfirmPickupAction;
 use App\Domains\Orders\Actions\ConfirmReceiverAction;
 use App\Domains\Orders\Actions\DeliverOrderAction;
 use App\Domains\Orders\Actions\MarkOrderNotDeliveredAction;
+use App\Domains\Orders\Enums\OrderMessageSide;
 use App\Domains\Orders\Models\Order;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\Tayar\ConfirmPickupRequest;
@@ -26,7 +27,7 @@ class DeliveryController extends Controller
 
         $order = $confirmPickup->handle($order, $request->user(), $request->photos(), $request->lat(), $request->lng());
 
-        return OrderResource::make($order->load(OrderController::RELATIONS));
+        return OrderResource::make($order->load(OrderController::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 
     /**
@@ -38,7 +39,7 @@ class DeliveryController extends Controller
 
         $order = $confirmReceiver->handle($order, $request->user(), $request->lat(), $request->lng());
 
-        return OrderResource::make($order->load(OrderController::RELATIONS));
+        return OrderResource::make($order->load(OrderController::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 
     /**
@@ -50,7 +51,7 @@ class DeliveryController extends Controller
 
         $order = $deliverOrder->handle($order, $request->user(), $request->code(), $request->lat(), $request->lng());
 
-        return OrderResource::make($order->load(OrderController::RELATIONS));
+        return OrderResource::make($order->load(OrderController::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 
     /**
@@ -62,6 +63,6 @@ class DeliveryController extends Controller
 
         $order = $markNotDelivered->handle($order, $request->user(), $request->code(), $request->notDeliveredReason(), $request->note(), $request->lat(), $request->lng());
 
-        return OrderResource::make($order->load(OrderController::RELATIONS));
+        return OrderResource::make($order->load(OrderController::RELATIONS)->loadUnreadMessagesCount(OrderMessageSide::Tayar));
     }
 }

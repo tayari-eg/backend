@@ -116,6 +116,9 @@ class ExportPostmanCollection extends Command
         ':min_ratings_for_average' => ['RATINGS_MIN_FOR_AVERAGE', 'ratings.min_ratings_for_average'],
         ':rank_window_days' => ['RANKS_WINDOW_DAYS', 'ranks.window_days'],
         ':rank_grace_days' => ['RANKS_DOWNGRADE_GRACE_DAYS', 'ranks.downgrade_grace_days'],
+        ':message_max_length' => [null, 'chat.message_max_length'],
+        ':push_max_devices' => [null, 'chat.push_max_devices'],
+        ':messages_per_minute' => ['CHAT_MESSAGES_PER_MINUTE', 'chat.messages_per_minute'],
         ':per_page' => [null, 'pagination.per_page'],
         ':max_per_page' => [null, 'pagination.max_per_page'],
     ];
@@ -167,6 +170,7 @@ class ExportPostmanCollection extends Command
         'shipping_fee' => '40.00',
         'cancel_reason_id' => 1,
         'note' => 'Example note.',
+        'last_message_id' => 1,
     ];
 
     /**
