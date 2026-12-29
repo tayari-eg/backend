@@ -22,7 +22,7 @@ class SendPushNotificationActionTest extends TestCase
         $devices = UserDevice::factory()->count(2)->for($user)->create();
         UserDevice::factory()->create();
 
-        $jobs = app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body');
+        $jobs = app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body', store: false);
 
         $this->assertCount(2, $jobs);
         Queue::assertPushed(SendPushToDevice::class, 2);
@@ -39,8 +39,8 @@ class SendPushNotificationActionTest extends TestCase
         UserDevice::factory()->for($arabicUser)->create();
         UserDevice::factory()->for($englishUser)->create();
 
-        app(SendPushNotificationAction::class)->handle($arabicUser, 'test', 'push.test.title', 'push.test.body');
-        app(SendPushNotificationAction::class)->handle($englishUser, 'test', 'push.test.title', 'push.test.body');
+        app(SendPushNotificationAction::class)->handle($arabicUser, 'test', 'push.test.title', 'push.test.body', store: false);
+        app(SendPushNotificationAction::class)->handle($englishUser, 'test', 'push.test.title', 'push.test.body', store: false);
 
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->device->user_id === $arabicUser->id
             && $job->title === 'إشعار تجريبي من طياري'
@@ -56,7 +56,7 @@ class SendPushNotificationActionTest extends TestCase
         $user = User::factory()->create();
         UserDevice::factory()->for($user)->create();
 
-        app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body', data: ['order_id' => 15]);
+        app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body', data: ['order_id' => 15], store: false);
 
         Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->data === ['type' => 'test', 'order_id' => '15']);
     }
@@ -65,7 +65,7 @@ class SendPushNotificationActionTest extends TestCase
     {
         Queue::fake();
 
-        $jobs = app(SendPushNotificationAction::class)->handle(User::factory()->create(), 'test', 'push.test.title', 'push.test.body');
+        $jobs = app(SendPushNotificationAction::class)->handle(User::factory()->create(), 'test', 'push.test.title', 'push.test.body', store: false);
 
         $this->assertCount(0, $jobs);
         Queue::assertNothingPushed();
@@ -77,7 +77,7 @@ class SendPushNotificationActionTest extends TestCase
         $user = User::factory()->create();
         UserDevice::factory()->for($user)->create();
 
-        $jobs = app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body', queue: false);
+        $jobs = app(SendPushNotificationAction::class)->handle($user, 'test', 'push.test.title', 'push.test.body', queue: false, store: false);
 
         $this->assertCount(1, $jobs);
         Queue::assertNothingPushed();

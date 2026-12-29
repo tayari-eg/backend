@@ -4,6 +4,8 @@ namespace Tests\Feature\Domains\Accounts;
 
 use App\Domains\Accounts\Actions\DeleteUserAction;
 use App\Domains\Accounts\Models\BusinessProfile;
+use App\Domains\Accounts\Models\StaffNotification;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Orders\Models\OrderOffer;
 use App\Domains\Orders\Models\OrderRating;
@@ -192,5 +194,34 @@ class DeleteUserActionTest extends TestCase
         }
 
         $this->assertModelExists($user);
+    }
+
+    public function test_staff_who_sent_a_notification_are_kept(): void
+    {
+        $notification = StaffNotification::factory()->create();
+
+        try {
+            $this->deleteUser($notification->creator);
+            $this->fail('The delete was expected to be refused.');
+        } catch (ValidationException $exception) {
+            $this->assertSame(['user' => [__('admin.user_has_history')]], $exception->errors());
+        }
+
+        $this->assertModelExists($notification->creator);
+    }
+
+    public function test_a_recipient_is_deleted_with_the_inbox_and_the_sent_notification_stays(): void
+    {
+        $user = User::factory()->create();
+        $sent = StaffNotification::factory()->toUser($user)->sent()->create();
+        UserNotification::factory()->for($user)->create();
+        UserNotification::factory()->for($user)->fromStaff($sent)->create();
+        $other = UserNotification::factory()->create();
+
+        $this->deleteUser($user);
+
+        $this->assertModelMissing($user);
+        $this->assertSame([$other->id], UserNotification::query()->pluck('id')->all());
+        $this->assertNull($sent->refresh()->user_id);
     }
 }

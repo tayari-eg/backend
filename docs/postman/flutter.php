@@ -21,7 +21,7 @@ return [
 
         - **Login:** Bearer token from **Sign up and login › Log in**. Its script saves the token to `{{token}}`, and every request in this folder sends it.
         - **Headers:** this folder adds `X-Platform: {{platform}}` (`android` by default; set `ios` in the environment) and `X-App-Version: {{appVersion}}`.
-        - Build the folders in order: app start, sign up and login, account, push notifications, then the business and national ID screens, then the **Tayar mode** folders, then **Client mode · Categories** and **Client mode · Orders**.
+        - Build the folders in order: app start, sign up and login, account, push notifications, then the business and national ID screens, then the **Tayar mode** folders, then **Client mode · Categories** and **Client mode · Orders**, and the **Notifications inbox** for both modes.
         - **Reopening the app:** `last_mode` in **Get my account** says which mode to open (`tayar` only works while `tayar_profile.status` is `approved`).
 
         ## Onboarding
@@ -158,13 +158,16 @@ return [
 
                 1. After every successful login, get the FCM token and call **Save push token** with the platform and app version.
                 2. When FCM gives a new token (`onTokenRefresh`), call **Save push token** again.
-                3. On logout, call **Remove push token** **before** **Log out**, while the login is still valid.
+                3. On logout, call **Remove push token** **before** **Log out**, while the login is still valid. Logging out does not remove it, so without this call the phone keeps getting the old user's notifications.
                 4. Ask for notification permission (iOS, and Android 13 and later) before getting the token.
 
                 **What the app receives.** Every push is sent to all of the user's saved devices, through FCM:
 
                 - `notification.title` and `notification.body`: already in the user's language (`locale`), so show them as they are.
-                - `data`: every value is a **string**. There is always a `type`; each type adds its own keys. Ignore a `type` the app does not know. The types so far:
+                - `data`: every value is a **string**. There is always a `type`; each type adds its own keys. Ignore a `type` the app does not know.
+                - `data.notification_id`: the `id` of the same notification in the **Notifications inbox**, on every type except `order_offer` and `test`, which are not kept there. Use it to mark the notification as read when the user taps the push. It can be missing, so check first.
+
+                The types so far:
 
                 | `data.type` | Sent to | Other keys | Open |
                 | --- | --- | --- | --- |
@@ -184,12 +187,14 @@ return [
                 | `wallet_signup_bonus` | a newly approved tayar | `wallet_id`, `posting_id` | **Wallet** (tayar mode) |
                 | `rank_changed` | a tayar whose rank went up, or down after the grace days (nightly) | `rank_code`, `direction` (`up` or `down`) | **My rank** (tayar mode) |
                 | `rank_at_risk` | a tayar who fell below the rank's needs (once, when the grace days start) | `rank_code`, `drops_at` | **My rank** (tayar mode) |
+                | `staff_message` | one user or a group staff wrote to | none | the notification in the **Notifications inbox** |
+
                 - Android uses the default notification channel (no `channel_id` is sent). If the app later creates its own channel, the server can send its id.
 
                 **Handling it:**
 
                 - App open (`FirebaseMessaging.onMessage`): FCM shows nothing by itself, so show a local notification or an in-app banner.
-                - App in the background (`onMessageOpenedApp`) or closed (`getInitialMessage()` on start): when the user taps the notification, open the screen for `data.type`. Ignore a `type` the app does not know.
+                - App in the background (`onMessageOpenedApp`) or closed (`getInitialMessage()` on start): when the user taps the notification, open the screen for `data.type`, and call **Mark notification as read** with `data.notification_id` when it is there. Ignore a `type` the app does not know.
 
                 A token that FCM reports as unregistered or invalid is removed on the server, so keep calling **Save push token** after login and on every token refresh.
                 MD,
@@ -684,6 +689,65 @@ return [
                     'route' => 'api.v1.tayar.ratings.index',
                     'name' => 'Get my ratings',
                     'screen' => '**My rank** screen, the ratings list: on open and on scroll.',
+                ],
+            ],
+        ],
+
+        [
+            'name' => '21. Notifications inbox',
+            'description' => <<<'MD'
+                Every notification the user got, also when no push reached the phone. One inbox for the account, shared by client mode and tayar mode:
+
+                1. **Bell** badge → **Get unread count** on app start, when the app comes back to the front, and after each push.
+                2. **Notifications** screen → **Get my notifications**, newest first, infinite scroll with `cursor` = `meta.next_cursor`. An **Unread** tab sends `unread` = `true`. Show rows with `read_at` = null in bold.
+                3. Tapping a row → **Mark notification as read**, then open the screen for its `type`, with the ids in `data` (the same table as **Push notifications**). For a `staff_message`, open the notification itself: **Get notification**.
+                4. **Mark all as read**, **Mark as unread** and **Delete** from the row menu or a swipe.
+                5. Tapping a push: `data.notification_id` is the notification's `id` here.
+
+                - **Not kept here:** `order_offer` (it expires within a minute) and `test`.
+                - **Deleted orders:** `data.order_id` may point to an order staff deleted since. When it answers 404, show "This order is no longer available" and stay on the list.
+                - **Language:** the inbox follows `Accept-Language`; a push is in the account's saved language, so the two can differ.
+                - **Log out:** always call **Remove push token** before **Log out** (see **Push notifications**).
+                MD,
+            'requests' => [
+                [
+                    'route' => 'api.v1.client.notifications.index',
+                    'name' => 'Get my notifications',
+                    'screen' => '**Notifications** screen (both modes), on open, on pull to refresh, on tab change and on scroll.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.unread-count',
+                    'name' => 'Get unread count',
+                    'screen' => '**Bell** badge (both modes), on app start, when the app comes back to the front and after a push.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.show',
+                    'name' => 'Get notification',
+                    'screen' => '**Notification details** screen, on open from a `staff_message` push or row.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.read',
+                    'name' => 'Mark notification as read',
+                    'screen' => '**Notifications** screen, when the user taps a row; also when the user taps a push with `data.notification_id`.',
+                    'next' => 'Update the row and lower the badge.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.unread',
+                    'name' => 'Mark notification as unread',
+                    'screen' => '**Notifications** screen, row menu → **Mark as unread**.',
+                    'next' => 'Update the row and raise the badge.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.read-all',
+                    'name' => 'Mark all notifications as read',
+                    'screen' => '**Notifications** screen, when the user taps **Mark all as read**.',
+                    'next' => 'Show every row as read and set the badge to `data.unread_count`.',
+                ],
+                [
+                    'route' => 'api.v1.client.notifications.destroy',
+                    'name' => 'Delete notification',
+                    'screen' => '**Notifications** screen, when the user swipes a row or taps **Delete**.',
+                    'next' => 'Remove the row; if it was unread, lower the badge.',
                 ],
             ],
         ],

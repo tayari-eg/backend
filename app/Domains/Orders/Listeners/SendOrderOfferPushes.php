@@ -17,7 +17,7 @@ class SendOrderOfferPushes
     /**
      * Sends after the response (or at the end of the cron run), not through the queue: the shared host drains the queue
      * once a minute, about as long as an offer lasts. That means no retries, so one failed push never stops the others;
-     * the tayar app also polls for offers.
+     * the tayar app also polls for offers. Not kept in the inbox: an offer is gone within a minute.
      */
     public function handle(OrderOffersCreated $event): void
     {
@@ -39,6 +39,7 @@ class SendOrderOfferPushes
                 ['earning' => (string) $offer->tayar_earning, 'distance' => (string) $offer->distance_km],
                 ['order_id' => $offer->order_id, 'offer_id' => $offer->id],
                 queue: false,
+                store: false,
             );
 
             $jobs->each(fn (SendPushToDevice $job) => app()->terminating(fn () => rescue(fn () => Bus::dispatchSync($job))));

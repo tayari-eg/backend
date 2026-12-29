@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Admin\CategoryController;
 use App\Http\Controllers\Api\V1\Admin\CategoryIconController;
 use App\Http\Controllers\Api\V1\Admin\ModeController;
 use App\Http\Controllers\Api\V1\Admin\NationalIdReviewController;
+use App\Http\Controllers\Api\V1\Admin\NotificationController;
 use App\Http\Controllers\Api\V1\Admin\OrderController;
 use App\Http\Controllers\Api\V1\Admin\OrderEstimateController;
 use App\Http\Controllers\Api\V1\Admin\OrderOfferController;
@@ -255,6 +256,17 @@ Route::middleware(['auth:sanctum', 'staff'])->group(function (): void {
         Route::post('tayar-ranks', [TayarRankController::class, 'store'])->name('tayar-ranks.store');
         Route::patch('tayar-ranks/{tayarRank}', [TayarRankController::class, 'update'])->name('tayar-ranks.update');
         Route::delete('tayar-ranks/{tayarRank}', [TayarRankController::class, 'destroy'])->name('tayar-ranks.destroy');
+    });
+
+    Route::middleware('permission:'.StaffPermission::NotificationsView->value)->group(function (): void {
+        Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
+        Route::get('notifications/{staffNotification}', [NotificationController::class, 'show'])->name('notifications.show');
+    });
+
+    Route::middleware('permission:'.StaffPermission::NotificationsManage->value)->group(function (): void {
+        Route::post('notifications', [NotificationController::class, 'store'])->name('notifications.store');
+        Route::patch('notifications/{staffNotification}', [NotificationController::class, 'update'])->name('notifications.update');
+        Route::delete('notifications/{staffNotification}', [NotificationController::class, 'destroy'])->name('notifications.destroy');
     });
 
     Route::middleware('permission:'.StaffPermission::StaffManage->value)->group(function (): void {

@@ -5,6 +5,7 @@ namespace App\Domains\Accounts\Actions;
 use App\Domains\Accounts\Enums\StaffRole;
 use App\Domains\Accounts\Enums\UserStatus;
 use App\Domains\Accounts\Models\BusinessProfile;
+use App\Domains\Accounts\Models\StaffNotification;
 use App\Domains\Orders\Models\Order;
 use App\Domains\Orders\Models\OrderOffer;
 use App\Domains\Orders\Models\OrderRating;
@@ -39,8 +40,8 @@ class DeleteUserAction
     ) {}
 
     /**
-     * Deletes a customer or staff account with its profiles, documents, devices and logins. An account that took part in
-     * an order, has wallet transactions, or made a staff decision is kept, so the history still says who: block it.
+     * Deletes a customer or staff account with its profiles, documents, devices, inbox and logins. An account that took part in
+     * an order, has wallet transactions, made a staff decision or sent a staff notification is kept, so the history still says who: block it.
      *
      * @throws ValidationException (errors.user) for the actor's own account, the last active super admin, or an account with history
      */
@@ -113,6 +114,7 @@ class DeleteUserAction
             || OrderRating::query()->whereAny(['rater_id', 'rated_user_id', 'comment_hidden_by'], '=', $user->id)->exists()
             || WalletTransaction::query()->whereHas('wallet', fn ($wallets) => $wallets->where('user_id', $user->id))->exists()
             || WalletPosting::query()->where('created_by', $user->id)->exists()
+            || StaffNotification::query()->where('created_by', $user->id)->exists()
             || BusinessProfile::query()->where('reviewed_by', $user->id)->exists()
             || TayarProfile::query()->where('reviewed_by', $user->id)->exists()
             || TayarReview::query()->where('reviewed_by', $user->id)->exists()

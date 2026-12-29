@@ -5,7 +5,9 @@ namespace App\Jobs;
 use App\Contracts\PushSender;
 use App\Domains\Accounts\Enums\PushDeliveryResult;
 use App\Domains\Accounts\Models\UserDevice;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Exceptions\InvalidPushTokenException;
+use App\Models\User;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Http\Client\ConnectionException;
@@ -38,6 +40,12 @@ class SendPushToDevice implements ShouldQueue
     public string $pushTokenHash;
 
     /**
+     * The inbox row of a staff notification: the push takes its text from there when it is sent, and stops when the row
+     * is gone. Not a constructor property, so jobs queued before it existed still run.
+     */
+    public ?int $staffRowId = null;
+
+    /**
      * @param  array<string, string>  $data
      */
     public function __construct(
@@ -48,6 +56,16 @@ class SendPushToDevice implements ShouldQueue
     ) {
         $this->userId = $device->user_id;
         $this->pushTokenHash = hash('sha256', $device->push_token);
+    }
+
+    /**
+     * Staff pushes wait behind order pushes and receiver codes.
+     */
+    public function forStaffRow(int $userNotificationId): static
+    {
+        $this->staffRowId = $userNotificationId;
+
+        return $this->onQueue(SendStaffNotificationChunk::QUEUE);
     }
 
     public function handle(PushSender $pushSender): void
@@ -72,6 +90,8 @@ class SendPushToDevice implements ShouldQueue
 
     /**
      * The device is reloaded when the job runs: a token that moved to another user, or was replaced, is not pushed.
+     * Neither is a user blocked while the job waited, nor a staff notification deleted meanwhile; an edited one goes out
+     * with its current text.
      *
      * @throws RequestException|ConnectionException
      */
@@ -86,8 +106,27 @@ class SendPushToDevice implements ShouldQueue
             return PushDeliveryResult::Dropped;
         }
 
+        $user = User::query()->find($this->userId, ['id', 'status', 'locale']);
+
+        if ($user?->isBlocked()) {
+            return PushDeliveryResult::Dropped;
+        }
+
+        [$title, $body] = [$this->title, $this->body];
+
+        if ($this->staffRowId !== null) {
+            $staffNotification = UserNotification::query()->with('staffNotification')->find($this->staffRowId)?->staffNotification;
+
+            if ($user === null || $staffNotification === null) {
+                return PushDeliveryResult::Dropped;
+            }
+
+            $title = $staffNotification->getTranslation('title', $user->locale->value);
+            $body = $staffNotification->getTranslation('body', $user->locale->value);
+        }
+
         try {
-            $pushSender->send($this->device, $this->title, $this->body, $this->data);
+            $pushSender->send($this->device, $title, $body, $this->data);
         } catch (InvalidPushTokenException $exception) {
             UserDevice::query()
                 ->whereKey($this->device->id)

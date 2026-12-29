@@ -29,6 +29,12 @@ class SendTestPush extends Command
             return self::FAILURE;
         }
 
+        if ($user->isBlocked()) {
+            $this->warn("User {$user->id} is blocked, so no push is sent.");
+
+            return self::SUCCESS;
+        }
+
         $isLogOnly = $pushSender instanceof LogPushSender;
 
         if ($isLogOnly) {
@@ -36,7 +42,7 @@ class SendTestPush extends Command
         }
 
         $sendNow = (bool) $this->option('now');
-        $jobs = $sendPushNotification->handle($user, 'test', 'push.test.title', 'push.test.body', queue: ! $sendNow);
+        $jobs = $sendPushNotification->handle($user, 'test', 'push.test.title', 'push.test.body', queue: ! $sendNow, store: false);
 
         if ($jobs->isEmpty()) {
             $this->warn("User {$user->id} has no devices: log in on the app first.");

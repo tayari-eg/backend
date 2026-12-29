@@ -40,6 +40,10 @@ $areaFields = '`id`, `name` (`ar` and `en`), `city` (`ar` and `en`), `center` (`
 $areaNotFound = '- **404:** no area with this id.';
 $pricingRuleFields = '`id`, `mode` (`id`, `code`, `name` with `ar` and `en`), `vehicle_type` (`id`, `name` with `ar` and `en`, or null for every vehicle), `base_fare`, `price_per_km`, `minimum_fare`, `food_extra` (or null), `tayar_share_percent`, `is_active`, `created_at`, `updated_at`. Amounts are strings with two decimals, in EGP (for example `"20.00"`)';
 $pricingRuleNotFound = '- **404:** no pricing rule with this id.';
+$notificationFields = '`id`, `type` (the same values as `data.type` in the push), `title` and `body` (in the `Accept-Language` language), `data` (the push\'s other keys, every value a string; `{}` when there are none), `read_at` (null while unread) and `created_at`';
+$notificationNotMine = "- **403:** someone else's notification, or `message` explains why the account can't use client screens (blocked, phone not verified, or staff).\n- **404:** no notification with this id: it was deleted, here or by staff. Remove it from the list.";
+$staffNotificationFields = '`id`, `audience` (`user` | `businesses` | `tayars` | `all`), `user` (`id`, `name`: the recipient of a `user` notification; null for a group, or when that account was deleted), `title` and `body` (each with `ar` and `en`), `recipients_count` (how many inboxes it reached so far), `sent_at` (null while it is still being sent), `created_by` (`id`, `name`), `created_at`, `updated_at`';
+$staffNotificationNotFound = '- **404:** no sent notification with this id.';
 $bilingualName = '`name.ar` and `name.en` (strings, both required): up to 100 characters each, as `{ "name": { "ar": "…", "en": "…" } }`';
 $amountRule = 'a number with up to 2 decimals, 0 to 99999999.99';
 $vehicleFields = '`id`, `vehicle_type` (`id`, `name`, `requires_license`, `can_carry_food`), `plate_number`, `model`, `color`, `year`, `status` (`pending` | `approved` | `rejected`), `is_active`, `documents` (`vehicle_license`: a file or null; `vehicle_photos`: a list of files; each file with a signed `url`)';
@@ -1718,6 +1722,111 @@ return [
         'success' => '**204** with no body. Remove the row.',
         'errors' => "{$staffNotFound}\n- **422:** `errors.user`: your own account, the last active super admin, or a staff member with history (block them instead, so the history still says who).\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
         'notes' => "- Ask for confirmation first; a delete can't be undone.",
+    ],
+
+    'api.v1.client.notifications.index' => [
+        'what' => 'Lists my notifications, newest first. One inbox for both client mode and tayar mode.',
+        'who' => 'Any customer account (business or tayar), not staff.',
+        'request' => "- Query `unread` (optional): `true` lists only unread notifications; `false` or left out lists all.\n- Query `per_page` (optional, 1 to :max_per_page, default :per_page) and `cursor` (from `meta.next_cursor`).",
+        'success' => "**200** with `data`: a list of notifications, each with {$notificationFields}. Plus `meta` (`next_cursor`, `prev_cursor`, `per_page`) and `links`.",
+        'errors' => "- **422:** an invalid `unread` or `per_page` out of range.\n{$loggedOut}\n{$clientOnly}\n{$upgrade}\n{$serverError}",
+        'notes' => "- Order offers (`order_offer`) are never here: an offer is gone within a minute.\n- `data.order_id` may point to an order staff deleted since: when the order answers 404, show \"This order is no longer available\".\n- Staff can edit or delete a `staff_message` after sending it, so the text can differ from the push the phone showed.",
+    ],
+
+    'api.v1.client.notifications.unread-count' => [
+        'what' => 'Returns how many of my notifications are unread, for the badge.',
+        'who' => 'Any customer account (business or tayar), not staff.',
+        'request' => '- No body.',
+        'success' => '**200** with `data.unread_count` (a number).',
+        'errors' => "{$loggedOut}\n{$clientOnly}\n{$upgrade}\n{$serverError}",
+    ],
+
+    'api.v1.client.notifications.read-all' => [
+        'what' => 'Marks all my unread notifications as read.',
+        'who' => 'Any customer account (business or tayar), not staff.',
+        'request' => '- No body.',
+        'success' => '**200** with `data.unread_count`, the new count: 0, unless a notification arrived at the same moment.',
+        'errors' => "{$loggedOut}\n{$clientOnly}\n{$upgrade}\n{$serverError}",
+    ],
+
+    'api.v1.client.notifications.show' => [
+        'what' => 'Returns one of my notifications. It does **not** mark it as read.',
+        'who' => 'The user the notification belongs to.',
+        'request' => '- Path `notification`: the notification `id` (`data.notification_id` in the push). No body.',
+        'success' => "**200** with `data`: {$notificationFields}.",
+        'errors' => "{$notificationNotMine}\n{$loggedOut}\n{$upgrade}\n{$serverError}",
+        'notes' => '- Call **Mark notification as read** when the user opens it.',
+    ],
+
+    'api.v1.client.notifications.read' => [
+        'what' => 'Marks one of my notifications as read.',
+        'who' => 'The user the notification belongs to.',
+        'request' => '- Path `notification`: the notification `id` (`data.notification_id` in the push). No body.',
+        'success' => "**200** with `data`, the notification: {$notificationFields}.",
+        'errors' => "{$notificationNotMine}\n{$loggedOut}\n{$upgrade}\n{$serverError}",
+        'notes' => '- Safe to call again: the first `read_at` stays.',
+    ],
+
+    'api.v1.client.notifications.unread' => [
+        'what' => 'Marks one of my notifications as unread again.',
+        'who' => 'The user the notification belongs to.',
+        'request' => '- Path `notification`: the notification `id`. No body.',
+        'success' => "**200** with `data`, the notification (`read_at` = null): {$notificationFields}.",
+        'errors' => "{$notificationNotMine}\n{$loggedOut}\n{$upgrade}\n{$serverError}",
+        'notes' => '- Safe to call again.',
+    ],
+
+    'api.v1.client.notifications.destroy' => [
+        'what' => 'Deletes one of my notifications from my inbox.',
+        'who' => 'The user the notification belongs to.',
+        'request' => '- Path `notification`: the notification `id`. No body.',
+        'success' => '**204** with no body.',
+        'errors' => "{$notificationNotMine}\n{$loggedOut}\n{$upgrade}\n{$serverError}",
+        'notes' => "- It can't be undone.",
+    ],
+
+    'api.v1.admin.notifications.index' => [
+        'what' => 'Lists every notification staff sent, whoever sent it, newest first.',
+        'who' => 'Staff with `notifications.view` (admin, super admin).',
+        'request' => "- Query `audience` (optional): `user`, `businesses`, `tayars` or `all`.\n- Query `per_page` (optional, 1 to :max_per_page, default :per_page) and `page`.",
+        'success' => "**200** with `data`: a list of notifications, each with {$staffNotificationFields}. Plus `meta` and `links` for pages.",
+        'errors' => "- **422:** an unknown `audience` or `per_page` out of range.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => '- Automatic notifications (orders, wallet, ranks) are not listed here.',
+    ],
+
+    'api.v1.admin.notifications.show' => [
+        'what' => 'Returns one sent notification with its text in both languages, to show it or fill the edit form.',
+        'who' => 'Staff with `notifications.view` (admin, super admin).',
+        'request' => '- Path `staffNotification`: the notification `id`. No body.',
+        'success' => "**200** with `data`: {$staffNotificationFields}.",
+        'errors' => "{$staffNotificationNotFound}\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+    ],
+
+    'api.v1.admin.notifications.store' => [
+        'what' => 'Sends a notification to one user or a group: it goes to their inbox in the app and to their phones as a push.',
+        'who' => 'Staff with `notifications.manage` (admin, super admin).',
+        'request' => "- `idempotency_key` (string, required): a UUID the panel makes for one send. Reuse the same key **only** to retry the same send (a double click, a timeout or a 500). When the staff member changes anything in the form, make a **new** key: with the old one the server answers with the first notification and ignores the new content.\n- `audience` (required): `user` (one user), `businesses` (approved business profiles), `tayars` (approved tayars) or `all` (every customer account).\n- `user_id` (number): required when `audience` is `user`, and not allowed otherwise. An active customer account.\n- `title.ar` and `title.en` (strings, both required): up to 100 characters each.\n- `body.ar` and `body.en` (strings, both required): up to 500 characters each.",
+        'success' => "**201** with `data`: {$staffNotificationFields}. **200** with the first notification for a repeated `idempotency_key`: nobody gets it twice. If that one was not fully sent (`sent_at` is null), its send goes on where it stopped.",
+        'errors' => "- **422:** field errors. A staff, blocked or unknown `user_id` gets `errors.user_id`.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Sending runs in the background: `sent_at` is null and `recipients_count` grows until it is done. Reload the row to follow it. `sent_at` means every inbox has it; pushes can still be going out.\n- If `sent_at` stays null for a long time, the send stopped: repeat the same request with the same key to resume it.\n- After a server crash, some users may have the message in their inbox without having got the push. They are not pushed again.\n- Staff and blocked users never get it, nor do users who join after it was created.\n- Ask for confirmation first: a push can't be taken back.",
+    ],
+
+    'api.v1.admin.notifications.update' => [
+        'what' => 'Changes the text of a sent notification in every inbox. Send only the fields that change.',
+        'who' => 'Staff with `notifications.manage` (admin, super admin).',
+        'request' => "- Path `staffNotification`: the notification `id`.\n- Any of `title` and `body` (each with both `ar` and `en` when sent), with the same limits as **Send notification**.",
+        'success' => "**200** with `data`, the updated notification: {$staffNotificationFields}.",
+        'errors' => "{$staffNotificationNotFound}\n- **422:** field errors.\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- No new push is sent, phones keep the old text, and notifications already read stay read. Pushes still waiting to go out use the new text. Say so in the form.\n- `audience` and `user_id` never change; they are ignored here.",
+    ],
+
+    'api.v1.admin.notifications.destroy' => [
+        'what' => 'Deletes a sent notification from every recipient\'s inbox, and stops the part that was not sent yet.',
+        'who' => 'Staff with `notifications.manage` (admin, super admin).',
+        'request' => '- Path `staffNotification`: the notification `id`. No body.',
+        'success' => '**204** with no body.',
+        'errors' => "{$staffNotificationNotFound}\n{$loggedOut}\n{$staffOnly}\n{$serverError}",
+        'notes' => "- Pushes already on phones stay there. Ask for confirmation first; it can't be undone.",
     ],
 
 ];

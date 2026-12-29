@@ -3,9 +3,14 @@
 namespace Tests\Feature\Domains\Accounts;
 
 use App\Contracts\PushSender;
+use App\Domains\Accounts\Actions\BlockUserAction;
 use App\Domains\Accounts\Actions\RegisterDeviceAction;
+use App\Domains\Accounts\Actions\UpdateStaffNotificationAction;
+use App\Domains\Accounts\Enums\Locale;
 use App\Domains\Accounts\Enums\Platform;
+use App\Domains\Accounts\Models\StaffNotification;
 use App\Domains\Accounts\Models\UserDevice;
+use App\Domains\Accounts\Models\UserNotification;
 use App\Exceptions\InvalidPushTokenException;
 use App\Jobs\SendPushToDevice;
 use App\Models\User;
@@ -83,6 +88,61 @@ class SendPushToDeviceJobTest extends TestCase
 
         $this->assertSame([], $sender->sent);
         $this->assertSame('refreshed-token', $device->refresh()->push_token);
+    }
+
+    public function test_a_user_blocked_while_the_job_waited_gets_no_push(): void
+    {
+        $device = UserDevice::factory()->create();
+        $job = $this->job($device);
+        app(BlockUserAction::class)->handle($device->user, 'Fraud', $this->createStaffUser());
+        $sender = $this->fakeSender();
+        $this->app->instance(PushSender::class, $sender);
+
+        dispatch($job);
+
+        $this->assertSame([], $sender->sent);
+        $this->assertModelExists($device);
+    }
+
+    public function test_a_staff_push_stops_when_its_inbox_row_is_gone(): void
+    {
+        $device = UserDevice::factory()->create();
+        $row = UserNotification::factory()->for($device->user)->fromStaff()->create();
+        $sender = $this->fakeSender();
+
+        $this->job($device)->forStaffRow($row->id)->handle($sender);
+        $row->staffNotification->delete();
+        $this->job($device)->forStaffRow($row->id)->handle($sender);
+
+        $this->assertCount(1, $sender->sent);
+    }
+
+    public function test_a_waiting_staff_push_sends_the_edited_text_in_the_users_language(): void
+    {
+        $notification = StaffNotification::factory()->create();
+        $sender = $this->fakeSender();
+        $jobs = collect([Locale::Ar, Locale::En])->map(function (Locale $locale) use ($notification): SendPushToDevice {
+            $device = UserDevice::factory()->for(User::factory()->state(['locale' => $locale]))->create();
+
+            return $this->job($device)->forStaffRow(UserNotification::factory()->for($device->user)->fromStaff($notification)->create()->id);
+        });
+
+        app(UpdateStaffNotificationAction::class)->handle($notification, ['title' => ['ar' => 'تصحيح', 'en' => 'Correction'], 'body' => ['ar' => 'نص جديد', 'en' => 'New text']]);
+        $jobs->each(fn (SendPushToDevice $job) => $job->handle($sender));
+
+        $this->assertSame([['تصحيح', 'نص جديد'], ['Correction', 'New text']], array_map(fn (array $push): array => [$push[1], $push[2]], $sender->sent));
+    }
+
+    public function test_a_staff_push_stops_when_the_user_deleted_the_inbox_row(): void
+    {
+        $device = UserDevice::factory()->create();
+        $row = UserNotification::factory()->for($device->user)->fromStaff()->create();
+        $sender = $this->fakeSender();
+        $row->delete();
+
+        $this->job($device)->forStaffRow($row->id)->handle($sender);
+
+        $this->assertSame([], $sender->sent);
     }
 
     public function test_the_queued_job_holds_only_a_hash_of_the_token(): void

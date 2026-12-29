@@ -228,7 +228,7 @@ class OrderCrudTest extends TestCase
             $this->patchJson(route('api.v1.admin.orders.update', $order), ['dropoff_lat' => $lat, 'dropoff_lng' => 31.2, 'shipping_fee' => $new])->assertOk();
             Queue::assertPushedTimes(SendPushToDevice::class, $language === 'en' ? 1 : 2);
             Queue::assertPushed(SendPushToDevice::class, fn (SendPushToDevice $job): bool => $job->userId === $order->sender_id
-                && $job->data === ['type' => 'order_price_changed', 'order_id' => (string) $order->id]
+                && $this->pushDataWithoutNotificationId($job) === ['type' => 'order_price_changed', 'order_id' => (string) $order->id]
                 && $job->title === __('push.order_price_changed.title', [], $language)
                 && $job->body === __('push.order_price_changed.body', ['code' => $order->code, 'old' => $old, 'new' => $new], $language));
         }

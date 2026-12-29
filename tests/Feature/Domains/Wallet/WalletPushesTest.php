@@ -29,7 +29,7 @@ class WalletPushesTest extends TestCase
      */
     private function pushed(): array
     {
-        return Queue::pushed(SendPushToDevice::class)->map(fn (SendPushToDevice $job): array => [$job->userId, $job->data, $job->body])->values()->all();
+        return Queue::pushed(SendPushToDevice::class)->map(fn (SendPushToDevice $job): array => [$job->userId, $this->pushDataWithoutNotificationId($job), $job->body])->values()->all();
     }
 
     public function test_the_owner_hears_of_a_payout_cash_handed_in_an_adjustment_and_the_signup_bonus_with_the_amount(): void

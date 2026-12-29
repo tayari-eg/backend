@@ -10,7 +10,8 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 // Shared hosting has no long-running worker: one cron runs schedule:run, which drains the queue every minute.
-Schedule::command('queue:work --stop-when-empty --max-time=50 --tries=3')->everyMinute()
+// Staff notifications go last, so order pushes and receiver codes never wait for a large send.
+Schedule::command('queue:work --queue=default,notifications --stop-when-empty --max-time=50 --tries=3')->everyMinute()
     ->withoutOverlapping(5)
     ->runInBackground()
     ->when(fn (): bool => config()->boolean('tayari.queue.work_from_scheduler', true));

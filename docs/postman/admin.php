@@ -16,7 +16,7 @@ return [
 
         - **Login:** Sanctum session cookie, like the website: **Get CSRF cookie**, then **Log in**.
         - **Postman setup:** open **Cookies › Domains Allowlist** and add the host of `{{appUrl}}` (for example `localhost`). Otherwise this folder's script can't read the `XSRF-TOKEN` cookie and requests answer **419**.
-        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `business_profiles.manage`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.manage`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `tayars.manage`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`, `orders.view`, `orders.manage`, `order_reasons.view`, `order_reasons.manage`, `wallets.view`, `wallets.settle`, `wallets.adjust`, `ratings.view`, `ratings.moderate`, `ranks.view`, `ranks.manage`.
+        - **Permissions:** `business_profiles.view`, `business_profiles.review`, `business_profiles.manage`, `national_ids.view`, `national_ids.review`, `business_types.view`, `business_types.manage`, `users.view`, `users.manage`, `users.block`, `staff.manage`, `tayars.view`, `tayars.review`, `tayars.manage`, `vehicle_types.view`, `vehicle_types.manage`, `categories.view`, `categories.manage`, `modes.view`, `modes.manage`, `areas.view`, `areas.manage`, `pricing_rules.view`, `pricing_rules.manage`, `orders.view`, `orders.manage`, `order_reasons.view`, `order_reasons.manage`, `wallets.view`, `wallets.settle`, `wallets.adjust`, `ratings.view`, `ratings.moderate`, `ranks.view`, `ranks.manage`, `notifications.view`, `notifications.manage`.
         - **Roles:** `super_admin` (everything, and the only role with `staff.manage`); `admin` (everything except `staff.manage`); `ops` (view business types, vehicle types, categories, modes, areas, pricing rules and users, block users, and review business profiles, national IDs and tayar applications); `support` (view only: business profiles, national IDs, business types, vehicle types, categories, modes, areas, pricing rules, users and tayars).
         - Build the menu and buttons from `permissions` in **Get my account** only: hide what the user can't do. A super admin gets every permission in the list. `roles` is for display (for example the role badge in the top bar), never for access checks.
         MD,
@@ -1011,6 +1011,50 @@ return [
                     'name' => 'Delete order reason',
                     'screen' => '**Order reasons** page, when the staff member confirms the **Delete** dialog.',
                     'next' => 'Remove the row. On 422, show the message and a **Deactivate** button.',
+                ],
+            ],
+        ],
+
+        [
+            'name' => '21. Notifications',
+            'description' => <<<'MD'
+                Messages staff send to the app: an inbox entry and a push. Needs `notifications.view` to see, `notifications.manage` to send, edit and delete (admin and super admin only). Everyone with the permission sees and manages all sent notifications, not only their own:
+
+                1. **Notifications** page → **List sent notifications**, newest first, with an audience filter. Show "Sending…" while `sent_at` is null.
+                2. **New notification** form: audience (one user, businesses, tayars, everyone), title and message in Arabic and English → **Send notification**. For one user, search with **List users** and send their `id` as `user_id`. Confirm first, and disable the button while it runs.
+                   - Make a new `idempotency_key` when the form opens and again whenever its content changes. Reuse the same key only to retry the same send, for example after a timeout.
+                   - Repeating the key of a notification that is not fully sent (`sent_at` is null) resumes it; nobody gets it twice.
+                   - After a server crash, some users may have the message in their inbox without the push.
+                3. **Edit** → **Get sent notification**, then **Save** → **Update sent notification**. Tell staff: "This changes the text in the app's inbox only. Phones keep the notification they already showed."
+                4. **Delete** → **Delete sent notification**. Tell staff: "This removes it from every inbox. Phones keep the notification they already showed." To correct a mistake people already saw, send a new one.
+                MD,
+            'requests' => [
+                [
+                    'route' => 'api.v1.admin.notifications.index',
+                    'name' => 'List sent notifications',
+                    'screen' => '**Notifications** page, on open, on filter change and on page change.',
+                ],
+                [
+                    'route' => 'api.v1.admin.notifications.show',
+                    'name' => 'Get sent notification',
+                    'screen' => '**Notification details** page and **Edit notification** form, on open.',
+                ],
+                [
+                    'route' => 'api.v1.admin.notifications.store',
+                    'name' => 'Send notification',
+                    'screen' => '**New notification** form, when the staff member confirms **Send**.',
+                    'next' => 'Go to the list; the new row shows "Sending…" until `sent_at` is set.',
+                ],
+                [
+                    'route' => 'api.v1.admin.notifications.update',
+                    'name' => 'Update sent notification',
+                    'screen' => '**Edit notification** form, when the staff member clicks **Save**.',
+                ],
+                [
+                    'route' => 'api.v1.admin.notifications.destroy',
+                    'name' => 'Delete sent notification',
+                    'screen' => '**Notifications** page, when the staff member confirms the **Delete** dialog.',
+                    'next' => 'Remove the row.',
                 ],
             ],
         ],

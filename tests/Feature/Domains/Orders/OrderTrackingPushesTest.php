@@ -43,7 +43,7 @@ class OrderTrackingPushesTest extends TestCase
      */
     private function pushed(): array
     {
-        return Queue::pushed(SendPushToDevice::class)->map(fn (SendPushToDevice $job): array => [$job->userId, $job->data])->values()->all();
+        return Queue::pushed(SendPushToDevice::class)->map(fn (SendPushToDevice $job): array => [$job->userId, $this->pushDataWithoutNotificationId($job)])->values()->all();
     }
 
     public function test_the_sender_hears_of_every_step_and_the_tayar_of_none_they_did_themselves(): void

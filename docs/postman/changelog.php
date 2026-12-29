@@ -29,6 +29,29 @@
 return [
 
     [
+        'version' => '1.15.0',
+        'date' => '2026-12-29',
+        'changes' => [
+            'Added: GET /api/v1/client/notifications — lists my notifications, newest first, with cursor pages and an `unread` filter. One inbox for client and tayar mode. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: GET /api/v1/client/notifications/unread-count — returns `unread_count`, for the badge. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: GET /api/v1/client/notifications/{notification} — returns one of my notifications, without marking it as read. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: POST /api/v1/client/notifications/{notification}/read — marks one of my notifications as read. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: POST /api/v1/client/notifications/{notification}/unread — marks one of my notifications as unread. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: POST /api/v1/client/notifications/read-all — marks all my notifications as read. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: DELETE /api/v1/client/notifications/{notification} — deletes one of my notifications. Apps: Flutter client mode, Flutter tayar mode.',
+            'Added: GET /api/v1/admin/notifications — lists the notifications staff sent, with an `audience` filter. Apps: Admin panel.',
+            'Added: POST /api/v1/admin/notifications — sends a notification to one user or a group, in the inbox and as a push. Apps: Admin panel.',
+            'Added: GET /api/v1/admin/notifications/{staffNotification} — returns one sent notification in both languages. Apps: Admin panel.',
+            'Added: PATCH /api/v1/admin/notifications/{staffNotification} — changes its text in every inbox, without a new push. Apps: Admin panel.',
+            'Added: DELETE /api/v1/admin/notifications/{staffNotification} — deletes it from every inbox. Apps: Admin panel.',
+            'Changed: GET /api/v1/auth/me — `permissions` can now also hold `notifications.view` and `notifications.manage`. Apps: Admin panel.',
+            'Changed: DELETE /api/v1/admin/staff/{staff} — a staff member who sent a notification can no longer be deleted (422 `errors.user`): block them instead. Apps: Admin panel.',
+            'Changed: POST /api/v1/admin/users/{customer}/block — a blocked user no longer gets pushes. Apps: Admin panel, Flutter client mode, Flutter tayar mode.',
+            'Docs: pushes now carry `data.notification_id` (except `order_offer` and `test`), and there is a new push type `staff_message`. The existing keys did not change. Apps: Flutter client mode, Flutter tayar mode.',
+        ],
+    ],
+
+    [
         'version' => '1.14.0',
         'date' => '2026-12-26',
         'changes' => [
